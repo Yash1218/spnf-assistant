@@ -1,0 +1,23 @@
+{
+  "name": "spnf-assistant-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Node API for the AI-Powered SPNF Assistant - grounded question answering over a curated SPNF knowledge base.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build-index": "node scripts/build-index.js",
+    "test-retrieval": "node scripts/test-retrieval.js",
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.72.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "gray-matter": "^4.0.3"
+  }
+}

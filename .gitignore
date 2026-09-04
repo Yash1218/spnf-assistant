@@ -1,0 +1,49 @@
+# ---------------------------------------------------------------------------
+# Root backstop. Each subproject also has its own .gitignore
+# (backend/.gitignore, app/.gitignore) - this catches anything they miss.
+# ---------------------------------------------------------------------------
+
+# Secrets - never commit. Copy .env.example to .env and fill in your own key.
+.env
+.env.local
+**/.env
+**/.env.local
+*.key
+*.pem
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+*.iml
+
+# Android / Gradle
+.gradle/
+local.properties
+*.jks
+*.keystore
+
+# Built APK - distribute via GitHub Releases, not in git history (47 MB each).
+*.apk
+*.aab
+
+# Generated at runtime - rebuild with: npm run build-index
+backend/index.json
+backend/answer-cache.json
+backend/query-log.jsonl
+
+# Logs
+*.log
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Allows plain HTTP so the app can reach a backend on the local network.
+
+  Since targetSdk 28, Android blocks cleartext HTTP by default. The one
+  exception it makes is localhost, which is why the usual development setup
+  here - `adb reverse tcp:3000 tcp:3000` with the default
+  API_BASE=http://localhost:3000 - worked without any of this.
+
+  It stops working the moment the backend is addressed by a LAN address
+  instead, e.g. a laptop's IP on a phone hotspot. The failure is quiet and
+  easy to misread: the request fails immediately with a cleartext-not-
+  permitted error that the UI reports as "no connection", on a phone that is
+  plainly online.
+
+  The permission is deliberately blanket rather than a list of allowed IPs,
+  because the address changes with every network the demo runs on and a stale
+  list would fail exactly the same silent way.
+
+  BEFORE ANY PUBLIC RELEASE: serve the backend over HTTPS and delete this file
+  along with the android:networkSecurityConfig reference in AndroidManifest.xml.
+  See the API_BASE note in lib/services/api_service.dart.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

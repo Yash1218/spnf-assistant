@@ -1,0 +1,37 @@
+name: spnf_assistant
+description: AI-powered Subhash Palekar Natural Farming assistant.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  shared_preferences: ^2.3.2
+  # Wraps the device's native TTS engine (Google TTS on Android). Marathi
+  # (mr-IN) is supported but the voice pack is a separate user download —
+  # see SpeechService, which degrades to English rather than going silent.
+  flutter_tts: ^4.2.0
+  # Speech-to-text via Android's native SpeechRecognizer. Free, no API key,
+  # but cloud-backed — voice input does NOT work offline, and Marathi
+  # availability is device-dependent. See VoiceInputService.
+  #
+  # Needs RECORD_AUDIO plus a <queries> entry in AndroidManifest.xml for
+  # Android 11+ package visibility, or it silently finds no recognizer.
+  speech_to_text: ^7.4.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    # The knowledge base, bundled into the APK so browsing and search work
+    # with no connectivity. Regenerate with: npm run build-index in ../backend,
+    # then copy backend/index.json here.
+    - assets/index.json
