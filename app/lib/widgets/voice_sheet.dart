@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../services/voice_input_service.dart';
+import '../services/whisper_voice_input_service.dart';
 import '../strings.dart';
 import '../theme.dart';
 
@@ -31,8 +31,9 @@ class VoiceSheet extends StatefulWidget {
 }
 
 class _VoiceSheetState extends State<VoiceSheet> {
-  final _voice = VoiceInputService.instance;
+  final _voice = WhisperVoiceInputService.instance;
   bool _startedListening = false;
+  bool _dismissed = false;
 
   @override
   void initState() {
@@ -46,9 +47,24 @@ class _VoiceSheetState extends State<VoiceSheet> {
     if (_startedListening) return;
     _startedListening = true;
 
-    final text = await _voice.listen(lang: widget.lang);
-    if (!mounted) return;
+    final text = await _voice.listen();
+    // Stop can dismiss this sheet while the native recognizer is still
+    // unwinding. In that case this async continuation must not pop again: a
+    // second Navigator.pop() would pop the underlying chat screen and leave a
+    // black app view.
+    if (!mounted || _dismissed) return;
+    _dismissed = true;
     Navigator.of(context).pop(text);
+  }
+
+  Future<void> _stopAndSubmit() async {
+    if (_dismissed) return;
+    // Stopping is a submit action, not a discard action. Native recognition
+    // often keeps the final words only in its partial transcript until stop()
+    // is called; listen() then returns that text and _begin() closes the sheet
+    // exactly once. This is particularly important when Marathi is being
+    // transcribed in Roman letters by a device recognizer.
+    await _voice.stop();
   }
 
   @override
@@ -109,8 +125,8 @@ class _VoiceSheetState extends State<VoiceSheet> {
                         shape: BoxShape.circle,
                         color: AppTheme.seed,
                       ),
-                      child: const Icon(Icons.mic,
-                          size: 56, color: Colors.white),
+                      child:
+                          const Icon(Icons.mic, size: 56, color: Colors.white),
                     ),
                   ],
                 ),
@@ -119,8 +135,8 @@ class _VoiceSheetState extends State<VoiceSheet> {
               const SizedBox(height: 28),
               Text(
                 s.speakNow,
-                style: const TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.w600),
+                style:
+                    const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 20),
 
@@ -145,8 +161,7 @@ class _VoiceSheetState extends State<VoiceSheet> {
                 padding: const EdgeInsets.only(bottom: 32),
                 child: TextButton.icon(
                   onPressed: () {
-                    _voice.cancel();
-                    Navigator.of(context).pop();
+                    _stopAndSubmit();
                   },
                   icon: const Icon(Icons.close, size: 20),
                   label: Text(s.stopListening),

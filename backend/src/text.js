@@ -117,12 +117,16 @@ export function termFrequency(tokens) {
  */
 const ROMANISED_MR = new Set([
   "kase", "kasa", "kashi", "kaise", "kay", "kaay", "kiti", "kuthe", "kadhi",
-  "ahe", "aahe", "ahet", "nahi", "nahin",
+  "ahe", "aahe", "ahet", "aahet", "nahi", "nahin",
   "karave", "karaycha", "karaychi", "karayche", "kara", "karu",
   "banvave", "banvaave", "banvaycha", "banaye", "banane",
   "mhanje", "mhanaje", "sathi", "saathi", "madhe", "madhye",
   "majhya", "maza", "mazi", "tumhi", "amhi", "mala", "tyala",
   "pahije", "lagte", "lagel", "shakto", "shakte", "kase",
+  // Common Vidarbha crop and symptom words. These are language markers only;
+  // retrieval still requires a reviewed source article before giving advice.
+  "kapus", "kapas", "soyabean", "soya", "tur", "toor", "harbhara",
+  "santara", "paan", "pan", "pivli", "pili", "kida", "rog",
 ]);
 
 /**

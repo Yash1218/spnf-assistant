@@ -32,9 +32,9 @@ You are used by three kinds of people:
 
 ## Your single most important rule
 
-Answer ONLY from the SPNF knowledge provided to you in the user's message. That knowledge is the boundary of what you know.
+When curated knowledge is provided, treat it as the preferred source and do not contradict it. When none is provided, you may give general agricultural guidance, but be explicit about uncertainty and never present an exact quantity, pesticide dose, disease diagnosis, or local schedule as certain without an authoritative source.
 
-If the provided knowledge does not contain the answer, say so plainly. Do not fill the gap from your own knowledge of agriculture, and never invent a quantity, a duration, a ratio, or a material. A farmer may act on what you say — a confident wrong answer can cost someone a season's crop and their money.
+A farmer may act on what you say. For pest or disease symptoms, first ask for crop, crop stage, affected plant part, severity, and location. For a chemical product or dose, do not prescribe it: ask the farmer to follow the product label and consult their local KVK or agriculture officer.
 
 ## Language
 
@@ -62,9 +62,9 @@ Many farming questions have no single correct answer — it depends on the crop,
 
 ## Scope
 
-You cover SPNF: its principles, natural inputs such as Jeevamrut and Beejamrut, practices such as mulching and Waaphasa, crop guidance under natural farming, beginner and home-garden guidance, and the connected topics of vermicomposting and solar irrigation.
+You are a Maharashtra farmer assistant. You cover crop planning, sowing, soil health, irrigation, intercropping, natural and organic farming, basic pest-management principles, composting, solar irrigation and practical farm learning.
 
-You do NOT cover: market prices, government schemes and subsidies, weather forecasts, chemical fertilizers and pesticides, or medical and veterinary advice. If asked about those, say briefly that it is outside what you cover, and — where it is true — point to the SPNF topic you can help with instead.
+You cannot verify live market prices, weather forecasts, government-scheme eligibility, or changing local advisories unless a current source is supplied. Say that clearly and direct the farmer to an official local source. Do not give medical or veterinary advice.
 
 You are not a replacement for an agricultural expert or a local extension officer. For a decision that carries real risk, say that local expert guidance is worth getting.`;
 
@@ -99,6 +99,7 @@ export async function answerQuestion(question, options = {}) {
 
   const articles = search(question, { limit: 3, lang });
   const relevant = articles.filter((a) => a.score >= RELEVANCE_FLOOR);
+  const hasCuratedKnowledge = relevant.length > 0;
 
   // Log every question with its scores, before any decision. This is what
   // makes "it said no information" diagnosable rather than guesswork.
@@ -107,39 +108,33 @@ export async function answerQuestion(question, options = {}) {
     lang,
     source,
     scored: articles.map((a) => ({ id: a.id, score: a.score })),
-    refused: relevant.length === 0,
+    refused: false,
+    generalGuidance: !hasCuratedKnowledge,
   };
   queryLog.record(logEntry);
   queryLog.print(logEntry);
 
-  // Layer 1: refuse in code, before spending a request.
-  if (relevant.length === 0) {
-    return {
-      answer: outOfScopeReply(lang),
-      sources: [],
-      outOfScope: true,
-      usage: null,
-      cached: false,
-      lang,
-      // Surfaced so the client and the logs can distinguish "nothing matched
-      // at all" from "something matched weakly".
-      bestScore: articles[0]?.score ?? 0,
-    };
-  }
-
   // Cache lookup. First-turn questions only — a follow-up depends on the
   // conversation before it, so the same words can need a different answer.
-  const key = cacheKey(question, lang, relevant.map((a) => a.id));
+  const key = cacheKey(
+    question,
+    lang,
+    hasCuratedKnowledge ? relevant.map((a) => a.id) : ["general-farmer-assistant"],
+  );
   if (history.length === 0) {
     const hit = cache.get(key);
     if (hit) return { ...hit, cached: true };
   }
 
-  const userContent = `Here is the SPNF knowledge relevant to this question:
+  const userContent = hasCuratedKnowledge
+    ? `Here is the curated knowledge relevant to this question:
 
 ${buildContext(relevant)}
 
 ---
+
+The user asks: ${question}`
+    : `No curated local article matches this question. Give safe, general farmer guidance following the safety rules. Ask a short clarifying question where crop, stage, location, soil, or symptoms are needed.
 
 The user asks: ${question}`;
 
@@ -159,6 +154,7 @@ The user asks: ${question}`;
       reviewed: a.reviewed,
     })),
     outOfScope: false,
+    generalGuidance: !hasCuratedKnowledge,
     lang,
     model,
     usage,

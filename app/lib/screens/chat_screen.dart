@@ -6,11 +6,12 @@ import '../services/api_service.dart';
 import '../services/content_service.dart';
 import '../services/speech_service.dart';
 import '../services/speech_text.dart';
-import '../services/voice_input_service.dart';
+import '../services/whisper_voice_input_service.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/voice_sheet.dart';
+import '../widgets/crop_query_sheet.dart';
 import 'article_screen.dart';
 
 /// The AI assistant — the core of the product.
@@ -45,7 +46,6 @@ class _ChatScreenState extends State<ChatScreen> {
     _scroll.dispose();
     super.dispose();
   }
-
 
   /// [spoken] marks a question that arrived by voice. It changes two things:
   /// the transcription is read back before answering, and the answer is
@@ -125,9 +125,15 @@ class _ChatScreenState extends State<ChatScreen> {
     // records its own voice.
     await SpeechService.instance.stop();
 
-    final blocker = await VoiceInputService.instance.blockerFor(widget.lang);
+    if (!await WhisperVoiceInputService.instance.hasPermission()) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(s.micDenied)));
+      }
+      return;
+    }
     if (!mounted) return;
 
+    /* Legacy native recognizer gate (replaced by backend Whisper).
     switch (blocker) {
       case VoiceInputBlocker.noPermission:
         messenger.showSnackBar(SnackBar(content: Text(s.micDenied)));
@@ -144,6 +150,7 @@ class _ChatScreenState extends State<ChatScreen> {
         break;
     }
 
+    */
     final heard = await VoiceSheet.show(context, widget.lang);
     if (!mounted) return;
 
@@ -160,6 +167,12 @@ class _ChatScreenState extends State<ChatScreen> {
     }
 
     await _send(heard, spoken: true);
+  }
+
+  Future<void> _startCropQuery() async {
+    if (_busy || !widget.online) return;
+    final question = await CropQuerySheet.show(context, widget.lang);
+    if (question != null && mounted) await _send(question);
   }
 
   void _scrollToEnd() {
@@ -193,6 +206,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   lang: widget.lang,
                   onPick: _send,
                   onVoice: widget.online ? _askByVoice : null,
+                  onCropQuery: widget.online ? _startCropQuery : null,
                 )
               : ListView.builder(
                   controller: _scroll,
@@ -230,6 +244,7 @@ class _ChatScreenState extends State<ChatScreen> {
           online: widget.online,
           onSend: _send,
           onVoice: _askByVoice,
+          onCropQuery: _startCropQuery,
           onRetry: widget.onRetryConnection,
           onGoToLearn: widget.onGoToLearn,
         ),
@@ -250,10 +265,12 @@ class _Welcome extends StatelessWidget {
   final String lang;
   final ValueChanged<String> onPick;
   final VoidCallback? onVoice;
+  final VoidCallback? onCropQuery;
   const _Welcome({
     required this.lang,
     required this.onPick,
     this.onVoice,
+    this.onCropQuery,
   });
 
   @override
@@ -278,6 +295,18 @@ class _Welcome extends StatelessWidget {
             style: const TextStyle(color: AppTheme.muted, height: 1.5),
           ),
           const SizedBox(height: 24),
+
+          if (onCropQuery != null) ...[
+            FilledButton.icon(
+              onPressed: onCropQuery,
+              icon: const Icon(Icons.agriculture),
+              label: Text(s.cropHelp),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
 
           // The primary action on an empty screen, above the sample questions:
           // a user who cannot read the samples can still start here.
@@ -441,8 +470,8 @@ class _Bubble extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             decoration: BoxDecoration(
               color: m.isError ? AppTheme.warnBg : AppTheme.card,
-              border: Border.all(
-                  color: m.isError ? AppTheme.warn : AppTheme.line),
+              border:
+                  Border.all(color: m.isError ? AppTheme.warn : AppTheme.line),
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(16),
                 topRight: Radius.circular(16),
@@ -484,7 +513,9 @@ class _Bubble extends StatelessWidget {
                   ActionChip(
                     onPressed: () => onSourceTap?.call(source),
                     avatar: Icon(
-                      source.reviewed ? Icons.article_outlined : Icons.warning_amber,
+                      source.reviewed
+                          ? Icons.article_outlined
+                          : Icons.warning_amber,
                       size: 16,
                       color: source.reviewed ? AppTheme.seed : AppTheme.warn,
                     ),
@@ -517,6 +548,7 @@ class _Composer extends StatelessWidget {
   final bool online;
   final ValueChanged<String> onSend;
   final VoidCallback onVoice;
+  final VoidCallback onCropQuery;
   final VoidCallback onRetry;
   final VoidCallback onGoToLearn;
 
@@ -527,6 +559,7 @@ class _Composer extends StatelessWidget {
     required this.online,
     required this.onSend,
     required this.onVoice,
+    required this.onCropQuery,
     required this.onRetry,
     required this.onGoToLearn,
   });
@@ -585,6 +618,16 @@ class _Composer extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          SizedBox(
+            height: 52,
+            width: 44,
+            child: IconButton(
+              onPressed: enabled ? onCropQuery : null,
+              tooltip: s.cropHelp,
+              icon: const Icon(Icons.agriculture_outlined, size: 24),
+              color: AppTheme.seed,
+            ),
+          ),
           // Mic sits before the text field: for a user who cannot read, it is
           // the primary input, not an accessory to typing.
           SizedBox(

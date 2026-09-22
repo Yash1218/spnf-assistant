@@ -13,12 +13,14 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import multer from "multer";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadIndex, getIndex, search } from "./retrieve.js";
 import { answerQuestion } from "./answer.js";
 import { stats as cacheStats } from "./cache.js";
 import { getProvider, RateLimitError, NotConfiguredError } from "./providers/index.js";
+import { transcribeMarathi } from "./transcribe.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -27,6 +29,10 @@ const PORT = process.env.PORT ?? 3000;
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(here, "..", "public")));
+
+// Memory-only upload: voice recordings must never be persisted alongside the
+// question log. Ten MB covers a short, mono mobile recording comfortably.
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 const wrap = (handler) => (req, res, next) =>
   Promise.resolve(handler(req, res, next)).catch(next);
@@ -85,6 +91,18 @@ app.post("/api/search", (req, res) => {
   const results = search(query, { lang, limit: limit ?? 5 });
   res.json({ query, results: results.map(({ body, ...rest }) => rest) });
 });
+
+app.post(
+  "/api/transcribe",
+  upload.single("audio"),
+  wrap(async (req, res) => {
+    if (!req.file?.buffer) {
+      return res.status(400).json({ error: "bad_request", message: "Attach a short audio recording as 'audio'." });
+    }
+    const result = await transcribeMarathi(req.file.buffer, req.file.originalname);
+    res.json(result);
+  }),
+);
 
 app.post(
   "/api/ask",

@@ -18,13 +18,14 @@ class S {
   String get appName => _('SPNF सहाय्यक', 'SPNF Assistant');
   String get askTab => _('विचारा', 'Ask');
   String get learnTab => _('शिका', 'Learn');
+  String get cropHelp => _('पिकाबद्दल मदत घ्या', 'Get crop help');
 
   String get askHint => _('तुमचा प्रश्न विचारा…', 'Ask your question…');
   String get send => _('पाठवा', 'Send');
   String get searchHint => _('माहिती शोधा…', 'Search the knowledge base…');
 
-  String get welcomeTitle =>
-      _('नैसर्गिक शेतीबद्दल काहीही विचारा', 'Ask anything about natural farming');
+  String get welcomeTitle => _(
+      'नैसर्गिक शेतीबद्दल काहीही विचारा', 'Ask anything about natural farming');
   String get welcomeBody => _(
         'मराठीत किंवा इंग्रजीत प्रश्न विचारा. मी सुभाष पाळेकर नैसर्गिक शेतीबद्दल मदत करेन.',
         'Ask in Marathi or English. I can help with Subhash Palekar Natural Farming.',

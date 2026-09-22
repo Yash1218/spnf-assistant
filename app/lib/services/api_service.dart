@@ -130,6 +130,32 @@ class ApiService {
     }
   }
 
+  /// Sends a short recording to the backend's Marathi Whisper endpoint.
+  /// The API key stays on the backend; the APK never contains it.
+  Future<String?> transcribeMarathi(String audioPath) async {
+    try {
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse('$baseUrl/api/transcribe'),
+      );
+      request.files.add(
+        await http.MultipartFile.fromPath('audio', audioPath),
+      );
+      final streamed =
+          await request.send().timeout(const Duration(seconds: 45));
+      final response = await http.Response.fromStream(streamed);
+      final data =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      if (response.statusCode != 200) {
+        throw Exception(
+            (data['message'] as String?) ?? 'Voice transcription failed.');
+      }
+      return (data['text'] as String?)?.trim();
+    } on SocketException {
+      return null;
+    }
+  }
+
   /// Quick reachability check, used to grey out the chat input when offline.
   Future<bool> isReachable() async {
     try {

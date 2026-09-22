@@ -34,7 +34,11 @@
 
 import { RateLimitError, NotConfiguredError } from "./index.js";
 
-export const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.6-flash";
+// Flash-Lite is sufficient here because retrieval has already selected the
+// source material; the model only turns that bounded context into a short,
+// farmer-friendly reply. On the configured key it measured ~1.5 seconds,
+// while the free 3.6 Flash queue was overloaded. Override via GEMINI_MODEL.
+export const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 

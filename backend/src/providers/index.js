@@ -21,11 +21,12 @@
 
 import * as gemini from "./gemini.js";
 import * as claude from "./claude.js";
+import * as groq from "./groq.js";
 
-const PROVIDERS = { gemini, claude };
+const PROVIDERS = { gemini, claude, groq };
 
 export function getProvider() {
-  const name = (process.env.AI_PROVIDER ?? "gemini").toLowerCase();
+  const name = (process.env.AI_PROVIDER ?? "groq").toLowerCase();
   const provider = PROVIDERS[name];
   if (!provider) {
     throw new Error(
