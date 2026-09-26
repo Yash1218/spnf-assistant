@@ -1,7 +1,7 @@
 /**
  * Anthropic Claude adapter.
  *
- * Not the default — Gemini's free tier is. This is kept so the gold question
+ * Optional provider, selected with AI_PROVIDER=claude. The gold question
  * set can be scored against a stronger model, which turns "we used the free
  * one" into "we benchmarked two providers and chose on evidence".
  *

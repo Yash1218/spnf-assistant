@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { tokenize, consonantSkeleton } from "./text.js";
+import { isEligible } from "./content-policy.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const INDEX_FILE = path.join(here, "..", "index.json");
@@ -57,13 +58,14 @@ const WEIGHT = {
  * @param {string} query - the user's raw question
  * @param {object} [options]
  * @param {number} [options.limit=3] - how many articles to return
+ * @param {boolean} [options.includeDrafts=false] - development/test preview only
  * @param {"en"|"mr"} [options.lang] - preferred answer language; same-language
  *   articles are boosted but the other language is never excluded, since the
  *   corpus may only cover a topic in one of them.
  * @returns {Array<{key: string, id: string, lang: string, title: string, topic: string, body: string, score: number, matched: string[]}>}
  */
 export function search(query, options = {}) {
-  const { limit = 3, lang } = options;
+  const { limit = 3, lang, includeDrafts = false } = options;
   const idx = getIndex();
   const queryTokens = tokenize(query);
 
@@ -74,17 +76,15 @@ export function search(query, options = {}) {
   const results = [];
 
   for (const article of idx.articles) {
+    if (!includeDrafts && !isEligible(article)) continue;
     let score = 0;
-    let aliasPhraseHit = false;
     const matched = new Set();
-    const matchedTokens = new Set();
 
     // 1. Whole-alias phrase match. "how do I prepare jeevamrut" contains the
     //    alias "jeevamrut", so the Jeevamrut article jumps to the top.
     for (const phrase of article.aliasPhrases) {
       if (phrase && normalisedQuery.includes(phrase)) {
         score += WEIGHT.aliasPhrase;
-        aliasPhraseHit = true;
         matched.add(phrase);
       }
     }
@@ -112,19 +112,16 @@ export function search(query, options = {}) {
       if (article.aliasTokens.includes(token)) {
         score += WEIGHT.aliasToken * idf;
         matched.add(token);
-        matchedTokens.add(token);
       }
       if (article.titleTokens.includes(token)) {
         score += WEIGHT.title * idf;
         matched.add(token);
-        matchedTokens.add(token);
       }
       const tf = article.termFreq[token];
       if (tf) {
         // Sub-linear TF: the 10th mention of a word means far less than the 1st.
         score += WEIGHT.body * idf * (1 + Math.log(tf));
         matched.add(token);
-        matchedTokens.add(token);
       }
     }
 
@@ -143,6 +140,10 @@ export function search(query, options = {}) {
       topic: article.topic,
       body: article.body,
       reviewed: article.reviewed,
+      reviewStatus: article.reviewStatus ?? "draft",
+      references: article.references ?? [],
+      exactAliasMatch: article.aliasPhrases.some(phrase =>
+        phrase && ` ${normalisedQuery} `.includes(` ${phrase} `)),
       score: Number(score.toFixed(3)),
       matched: [...matched],
     });

@@ -10,21 +10,21 @@
 import { NotConfiguredError, RateLimitError } from "./providers/index.js";
 
 const ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions";
-const MODEL = process.env.GROQ_TRANSCRIBE_MODEL ?? "whisper-large-v3-turbo";
+const MODEL = process.env.GROQ_TRANSCRIBE_MODEL ?? "whisper-large-v3";
 
 // Domain words improve recognition of uncommon farming terms. The prompt is
 // intentionally Marathi because it should guide transcription, not translate.
 const MARATHI_FARMING_VOCABULARY =
-  "हे मराठीतील नैसर्गिक शेतीविषयक संभाषण आहे. " +
-  "शब्द: जीवामृत, बीजामृत, घनजीवामृत, आच्छादन, वाफसा, " +
-  "कापूस, सोयाबीन, तूर, हरभरा, संत्रा, कीड, रोग, पेरणी.";
+  "जीवामृत, जिवामृत, बीजामृत, घनजीवामृत, आच्छादन, वाफसा, " +
+  "सुभाष पाळेकर, नैसर्गिक शेती, शेण, गोमूत्र, गूळ, डाळीचे पीठ, " +
+  "कापूस, सोयाबीन, तूर, हरभरा, संत्रा, कीड, रोग, पेरणी, तयार करणे, वापरणे.";
 
 export function isConfigured() {
   return Boolean(process.env.GROQ_API_KEY);
 }
 
 /** @param {Buffer} audio */
-export async function transcribeMarathi(audio, filename = "question.m4a") {
+export async function transcribeMarathi(audio, filename = "question.m4a", lang = "mr") {
   if (!isConfigured()) {
     throw new NotConfiguredError(
       "GROQ_API_KEY is not set. Add it to backend/.env to use Marathi voice input.",
@@ -35,10 +35,11 @@ export async function transcribeMarathi(audio, filename = "question.m4a") {
   }
 
   const form = new FormData();
-  form.append("file", new Blob([audio], { type: "audio/mp4" }), filename);
+  const isWav = audio.subarray(0, 4).toString() === 'RIFF' && audio.subarray(8, 12).toString() === 'WAVE';
+  form.append("file", new Blob([audio], { type: isWav ? "audio/wav" : "audio/mp4" }), filename);
   form.append("model", MODEL);
-  form.append("language", "mr");
-  form.append("prompt", MARATHI_FARMING_VOCABULARY);
+  form.append("language", lang);
+  form.append("prompt", lang === 'mr' ? MARATHI_FARMING_VOCABULARY : 'Farming conversation: Jeevamrut, Beejamrut, SPNF, cotton, soybean, irrigation.');
   form.append("response_format", "json");
   form.append("temperature", "0");
 
@@ -46,6 +47,7 @@ export async function transcribeMarathi(audio, filename = "question.m4a") {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
     body: form,
+    signal: AbortSignal.timeout(35000),
   });
 
   if (response.status === 429) {

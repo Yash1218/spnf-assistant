@@ -12,6 +12,11 @@ class Article {
   /// markdown. Surfaced in the UI — unverified farming guidance must never
   /// look the same as verified guidance.
   final bool reviewed;
+  final String reviewStatus;
+  final List<Map<String, dynamic>> references;
+
+  bool get eligible =>
+      reviewStatus == 'source-backed' || reviewStatus == 'expert-reviewed';
 
   const Article({
     required this.id,
@@ -22,6 +27,8 @@ class Article {
     required this.aliases,
     required this.body,
     required this.reviewed,
+    this.reviewStatus = 'draft',
+    this.references = const [],
   });
 
   factory Article.fromJson(Map<String, dynamic> json) {
@@ -37,7 +44,11 @@ class Article {
           .toList(),
       aliases: aliasTokens.map((e) => e.toString()).toList(),
       body: json['body'] as String? ?? '',
-      reviewed: json['reviewed'] as bool? ?? false,
+      reviewed: json['reviewStatus'] == 'expert-reviewed',
+      reviewStatus: json['reviewStatus'] as String? ?? 'draft',
+      references: ((json['references'] as List?) ?? const [])
+          .map((entry) => Map<String, dynamic>.from(entry as Map))
+          .toList(),
     );
   }
 }

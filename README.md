@@ -1,67 +1,67 @@
-# 🌱 AI-Powered SPNF Assistant
+# SPNF Assistant
 
-**Community Engagement Project (CEP) — SSGMCE, Shegaon — 3rd Semester**
+Community Engagement Project (CEP), SSGMCE, Shegaon, Semester 3.
 
-An AI-powered digital assistant for **Subhash Palekar Natural Farming (SPNF)**, helping farmers and complete beginners learn natural farming from the basics, ask questions in Marathi, and get practical guidance while they practice.
+A Marathi-first assistant for **Subhash Palekar Natural Farming**, with English support, voice interaction and offline learning. Its scope is the curated SPNF knowledge base, not unrestricted farming advice.
 
-> **Start with zero knowledge. Learn. Practice. Ask when stuck. Get help. Keep learning.**
+## Current state
 
----
+Release 0.2.0 adds broader farming conversations and repeating voice turns. The earlier article-only behavior remains available with `ANSWER_MODE=strict`. See [farming and voice release notes](docs/08_Farming_And_Voice.md) for current scope, checks and limitations; older policy descriptions below describe the strict mode.
 
-## Current Status
-
-**End-to-end prototype working.** Backend and Android app both run.
-
-- Retrieval passes **22/22** on transliteration, code-mixed, and inflected-Marathi cases
-- Grounded answers with source citations; out-of-scope questions refused in code before any API call
-- Flutter app: chat online, browse and search offline, Marathi/English toggle
-- **10/10** app tests passing
-
-Next: verified content, then field visit #1 with the APK in hand.
-
-> ⚠️ The six seed articles are **unverified prototype content**. They exercise the pipeline; they are not SPNF guidance. The app marks them amber everywhere they appear. Do not show them to farmers before expert review.
+- Flutter Android app: chat, Marathi voice input through hosted Whisper, spoken answers, offline article browsing and search.
+- Node/Express backend: keyword/alias retrieval, Groq/Gemini/Claude adapters, answer caching and query logs.
+- Five topics in Marathi and English (10 articles), source-checked with exact references. **Expert review remains pending.**
+- Normal mode includes these source-backed articles in answers, article APIs and offline app browsing; drafts remain excluded.
+- An explicit development preview allows testing drafts with visible and spoken warnings. It is disabled in production/release mode.
 
 ## Layout
 
 | Path | Purpose |
 |---|---|
-| [`app/`](app/) | Flutter Android client. See its [README](app/README.md) |
-| [`backend/`](backend/) | Node API — retrieval + grounded answers. See its [README](backend/README.md) |
-| [`docs/01_Concept.md`](docs/01_Concept.md) | What we're building and why — scope, users, principles, MVP |
-| [`docs/02_Requirements.md`](docs/02_Requirements.md) | How we get there — schedule, decision register, risks |
-| [`docs/03_Cost_And_Billing.md`](docs/03_Cost_And_Billing.md) | What the API costs, what's free, and the free alternative |
-| [`docs/archive/`](docs/archive/) | Superseded drafts, kept for reference |
+| [app/](app/README.md) | Flutter Android client and device setup |
+| [backend/](backend/README.md) | API, content indexing, configuration and tests |
+| [docs/01_Concept.md](docs/01_Concept.md) | Original project concept |
+| [docs/02_Requirements.md](docs/02_Requirements.md) | Requirements and original decision register |
+| [docs/05_Source_Register.md](docs/05_Source_Register.md) | Source checking and expert review workflow |
+| [docs/SPNF_Assistant_Resources.md](docs/SPNF_Assistant_Resources.md) | Research resource catalogue and provenance categories |
+| [docs/06_Phase_1.md](docs/06_Phase_1.md) | Implemented reliability policy, tests and remaining limits |
 
-Start with `01_Concept.md`. Day-to-day work is driven by `02_Requirements.md`.
+Older planning documents contain historical model, cost and feature assumptions. Use the subproject READMEs for current setup. The resource catalogue identifies material to investigate; it does not by itself verify a claim or approve an article.
 
-## Stack
+## Run locally
 
-Flutter (Android) → Node/Express API → Claude. Content is Markdown in the repo; **no database, no vector DB** — at ~45K tokens the whole corpus fits in an in-memory keyword index.
+Node 20+ and Flutter are required. In separate terminals:
 
-Offline: content and search work offline; the AI needs a connection. The app stays useful with chat unavailable.
-
-```bash
-# Terminal 1
-cd backend && npm install && npm run build-index && npm run dev
-
-# Terminal 2
-cd app && flutter pub get && flutter run
+```powershell
+cd backend
+npm ci
+Copy-Item .env.example .env # first setup only; add the selected provider's key
+npm run build-index
+npm start
 ```
 
-`/api/ask` needs an Anthropic API key in `backend/.env`. Everything else — including the full retrieval test suite and the whole app — runs without one. See [`docs/03_Cost_And_Billing.md`](docs/03_Cost_And_Billing.md).
+```powershell
+cd app
+flutter pub get
+flutter run --dart-define=API_BASE=http://10.0.2.2:3000
+```
 
-## The Short Version
+That app command targets an Android emulator. For a USB phone, use `adb reverse tcp:3000 tcp:3000` and the default `http://localhost:3000`. For a phone on Wi-Fi, supply the computer's LAN address. A distributed APK needs a reachable deployed backend URL.
 
-- **Core:** an AI assistant grounded in a curated, verified SPNF knowledge base — not a general farming chatbot.
-- **Language:** Marathi first, English alongside.
-- **Users:** practicing SPNF farmers, farmers wanting to transition, and complete beginners / home growers.
-- **Principle:** trustworthiness over flashy AI. Agricultural advice affects real crops and livelihoods, so the assistant cites sources, admits uncertainty, and declines what it doesn't know.
-- **Optional extras** (solar irrigation, vermicomposting, disease detection, IoT simulation) are included only where they fit naturally — never to inflate the feature count.
+To exercise current draft content locally, set `ALLOW_DRAFT_CONTENT=1` in the backend `.env` and run the debug app with `--dart-define=ALLOW_DRAFT_CONTENT=true`. This is a development preview, not farmer-ready guidance.
 
-## Immediate Priorities
+## Checks
 
-1. Anchor the schedule in `02_Requirements.md` §3 to the real submission deadline.
-2. Secure a domain expert reviewer (KVK officer, agriculture faculty, or experienced SPNF farmer).
-3. Classify knowledge sources for copyright before writing any corpus content.
-4. Fix the date for field visit #1 — it blocks the evaluation set.
-5. Begin knowledge-base authoring. **It is the long pole, not the AI.**
+```powershell
+cd backend
+npm test
+npm run test-retrieval
+```
+
+```powershell
+cd app
+flutter test
+flutter analyze
+```
+
+Automated backend tests use fake generation or requests that cannot reach a model. They do not evaluate live answer quality. See [Phase 2](docs/07_Phase_2.md) for the source audit and release checks. Expert review and Marathi usability evaluation with real users remain pending.

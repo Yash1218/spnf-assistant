@@ -4,6 +4,7 @@ import '../strings.dart';
 import '../theme.dart';
 import 'chat_screen.dart';
 import 'learn_screen.dart';
+import '../widgets/app_brand.dart';
 
 /// Shell holding the two tabs.
 ///
@@ -46,9 +47,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const Padding(padding: EdgeInsets.all(8), child: AppLogo()),
+        titleSpacing: 0,
         title: Text(
           s.appName,
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
+          overflow: TextOverflow.ellipsis,
         ),
         actions: [
           // Language toggle stays in the app bar on every screen: a user who
@@ -100,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
               )
             : null,
       ),
-      body: IndexedStack(
+      body: BrandWatermark(child: IndexedStack(
         index: _tab,
         children: [
           ChatScreen(
@@ -111,6 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           LearnScreen(lang: widget.lang),
         ],
+      ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,

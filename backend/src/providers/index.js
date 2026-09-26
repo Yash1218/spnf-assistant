@@ -5,13 +5,8 @@
  * content, the refusal logic, the cache and the whole Flutter app are
  * provider-agnostic — so switching costs one env var, not a rewrite.
  *
- * Default is Gemini, because its free tier means a student project costs
- * nothing to run. Claude is kept available so the gold question set can be
- * scored against both: "we benchmarked two providers and chose on evidence"
- * is a far stronger result than "we used the free one".
- *
- *   AI_PROVIDER=gemini   (default)
- *   AI_PROVIDER=claude
+ * Groq is the default; Gemini and Claude are optional evaluation providers.
+ * Set AI_PROVIDER=groq|gemini|claude to choose.
  *
  * Every provider exports the same shape:
  *   generate({ system, userContent, history }) -> { text, usage, model }
@@ -25,8 +20,12 @@ import * as groq from "./groq.js";
 
 const PROVIDERS = { gemini, claude, groq };
 
+export function providerName() {
+  return (process.env.AI_PROVIDER ?? "groq").trim().toLowerCase();
+}
+
 export function getProvider() {
-  const name = (process.env.AI_PROVIDER ?? "groq").toLowerCase();
+  const name = providerName();
   const provider = PROVIDERS[name];
   if (!provider) {
     throw new Error(

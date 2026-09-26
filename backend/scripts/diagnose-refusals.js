@@ -3,7 +3,7 @@
  *
  *   node scripts/diagnose-refusals.js
  *
- * Separates the two reasons a question gets refused:
+ * Separates missing content, draft-only content and weak ranking matches.
  *
  *   1. NOT COVERED  - the corpus genuinely has no article on this. The fix is
  *                     writing content, not tuning the ranker.
@@ -45,6 +45,7 @@ const QUESTIONS = [
 ];
 
 let notCovered = 0;
+let draftOnly = 0;
 let underFloor = 0;
 let ok = 0;
 
@@ -53,13 +54,17 @@ console.log("  " + "-".repeat(76) + "\n");
 
 for (const [question, note] of QUESTIONS) {
   const results = search(question, { limit: 3 });
+  const draftMatches = search(question, { limit: 3, includeDrafts: true });
   const top = results[0];
   const passes = top && top.score >= RELEVANCE_FLOOR;
 
   let verdict;
   if (passes) {
-    verdict = "ANSWERS   ";
+    verdict = "ELIGIBLE  ";
     ok++;
+  } else if (draftMatches.some((a) => a.score >= RELEVANCE_FLOOR && a.reviewStatus === "draft")) {
+    verdict = "DRAFT ONLY";
+    draftOnly++;
   } else if (!top || top.score === 0) {
     verdict = "NOT COVERED";
     notCovered++;
@@ -76,6 +81,7 @@ for (const [question, note] of QUESTIONS) {
 }
 
 console.log("  " + "-".repeat(76));
-console.log(`\n  answers: ${ok}   under floor: ${underFloor}   not covered: ${notCovered}\n`);
+console.log(`\n  eligible matches: ${ok}   draft only: ${draftOnly}   under floor: ${underFloor}   not covered: ${notCovered}\n`);
+console.log("  DRAFT ONLY   -> source-check and review the content; do not lower the floor.");
 console.log("  UNDER FLOOR  -> fix with aliases, or lower RELEVANCE_FLOOR");
 console.log("  NOT COVERED  -> fix by WRITING THE ARTICLE. No amount of tuning helps.\n");

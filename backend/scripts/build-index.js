@@ -15,6 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import matter from "gray-matter";
 import { tokenize, termFrequency, consonantSkeleton } from "../src/text.js";
+import { publicationMetadata } from "../src/content-policy.js";
 
 // ESM has no __dirname.
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -53,6 +54,16 @@ function buildIndex() {
     }
 
     const aliases = Array.isArray(meta.aliases) ? meta.aliases : [];
+    let publication;
+    try {
+      publication = publicationMetadata(meta);
+    } catch (error) {
+      problems.push(`${file}: ${error.message}`);
+      continue;
+    }
+    if (articles.some((a) => a.key === `${meta.id}.${meta.lang}`)) {
+      problems.push(`${file}: duplicate id/lang`);
+    }
 
     // Title and aliases are weighted more heavily than body text at query time,
     // so they are tokenised into their own buckets rather than merged in.
@@ -63,7 +74,7 @@ function buildIndex() {
       title: meta.title,
       topic: meta.topic,
       audience: meta.audience ?? [],
-      reviewed: Boolean(meta.reviewed_by) && meta.reviewed_by !== "PENDING",
+      ...publication,
       file,
       body: body.trim(),
       titleTokens: tokenize(meta.title),
@@ -119,7 +130,7 @@ function buildIndex() {
   console.log(`  Languages: ${[...new Set(articles.map((a) => a.lang))].join(", ")}`);
   console.log(`  Vocabulary: ${Object.keys(docFreq).length} terms`);
   if (unreviewed > 0) {
-    console.log(`\n  [!] ${unreviewed} article(s) not expert-reviewed - do not show to farmers.\n`);
+    console.log(`\n  [!] ${unreviewed} article(s) await expert review. Only source-backed/expert-reviewed content is published.\n`);
   } else {
     console.log("");
   }

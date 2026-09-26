@@ -77,7 +77,8 @@ class ApiService {
   /// [source] is "voice" or "text" — recorded server-side so a refusal caused
   /// by a bad transcription can be told apart from one caused by a gap in the
   /// knowledge base. Without it, both look identical in the logs.
-  Future<AskResult> ask(String question, {String source = 'text'}) async {
+  Future<AskResult> ask(String question,
+      {String source = 'text', String? lang}) async {
     try {
       final response = await http
           .post(
@@ -87,6 +88,7 @@ class ApiService {
               'question': question,
               'history': _history,
               'source': source,
+              if (lang != null) 'lang': lang,
             }),
           )
           .timeout(_timeout);
@@ -132,7 +134,7 @@ class ApiService {
 
   /// Sends a short recording to the backend's Marathi Whisper endpoint.
   /// The API key stays on the backend; the APK never contains it.
-  Future<String?> transcribeMarathi(String audioPath) async {
+  Future<String?> transcribeMarathi(String audioPath, {String lang = 'mr'}) async {
     try {
       final request = http.MultipartRequest(
         'POST',
@@ -141,9 +143,11 @@ class ApiService {
       request.files.add(
         await http.MultipartFile.fromPath('audio', audioPath),
       );
+      request.fields['lang'] = lang;
       final streamed =
           await request.send().timeout(const Duration(seconds: 45));
-      final response = await http.Response.fromStream(streamed);
+      final response = await http.Response.fromStream(streamed)
+          .timeout(const Duration(seconds: 45));
       final data =
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       if (response.statusCode != 200) {
@@ -157,6 +161,12 @@ class ApiService {
   }
 
   /// Quick reachability check, used to grey out the chat input when offline.
+  Future<bool> hostedVoiceAvailable() async {
+    final response = await http.get(Uri.parse('$baseUrl/api/health')).timeout(const Duration(seconds: 8));
+    if (response.statusCode != 200) throw Exception('Backend unavailable');
+    return (jsonDecode(response.body) as Map<String, dynamic>)['transcriptionConfigured'] == true;
+  }
+
   Future<bool> isReachable() async {
     try {
       final response = await http

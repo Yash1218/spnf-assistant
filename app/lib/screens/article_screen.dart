@@ -5,6 +5,7 @@ import '../services/speech_text.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../widgets/speak_button.dart';
+import '../widgets/app_brand.dart';
 
 /// Renders one article.
 ///
@@ -44,30 +45,11 @@ class _ArticleScreenState extends State<ArticleScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(article.title, style: const TextStyle(fontSize: 17))),
-      body: ListView(
+      body: BrandWatermark(child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 48),
         children: [
-          if (!article.reviewed)
-            Container(
-              margin: const EdgeInsets.only(bottom: 20),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppTheme.warnBg,
-                border: Border.all(color: AppTheme.warn),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Icon(Icons.warning_amber, color: AppTheme.warn, size: 20),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    s.unreviewedWarning,
-                    style: const TextStyle(
-                        color: AppTheme.warn, height: 1.45, fontSize: 14),
-                  ),
-                ),
-              ]),
-            ),
+          const Center(child: AppLogo(size: 64)),
+          const SizedBox(height: 16),
           Text(
             article.title,
             style: const TextStyle(
@@ -86,13 +68,26 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 title: article.title,
                 body: article.body,
                 lang: article.lang,
-                reviewed: article.reviewed,
               ),
             ),
           ),
           const SizedBox(height: 24),
           ..._render(article.body),
+          if (article.references.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            Text(s.sources, style: const TextStyle(fontWeight: FontWeight.w700)),
+            for (final reference in article.references)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SelectableText(
+                  '${reference['organization']} — ${reference['document']}\n'
+                  '${reference['locator']}\n${reference['url']}',
+                  style: const TextStyle(fontSize: 13, height: 1.5),
+                ),
+              ),
+          ],
         ],
+      ),
       ),
     );
   }

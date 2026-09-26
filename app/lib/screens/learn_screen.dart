@@ -35,6 +35,12 @@ class _LearnScreenState extends State<LearnScreen> {
 
     return Column(
       children: [
+        if (content.allowDrafts)
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(s.draftPreview,
+                style: const TextStyle(color: AppTheme.warn)),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: TextField(
@@ -103,6 +109,15 @@ class _TopicList extends StatelessWidget {
     final s = S(lang);
     // Fundamentals first — a beginner opening this tab should land on
     // "what is SPNF", not on an alphabetical accident.
+    if (grouped.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(s.contentPending,
+              style: const TextStyle(color: AppTheme.muted)),
+        ),
+      );
+    }
     const order = ['fundamentals', 'natural-inputs', 'practices', 'crops'];
     final topics = grouped.keys.toList()
       ..sort((a, b) {
@@ -143,7 +158,6 @@ class _ArticleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = S(lang);
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -163,21 +177,6 @@ class _ArticleCard extends StatelessWidget {
                       style: const TextStyle(
                           fontSize: 16, fontWeight: FontWeight.w600),
                     ),
-                    if (!article.reviewed) ...[
-                      const SizedBox(height: 6),
-                      Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.warning_amber,
-                            size: 14, color: AppTheme.warn),
-                        const SizedBox(width: 5),
-                        Text(
-                          s.unreviewed,
-                          style: const TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.warn,
-                              fontWeight: FontWeight.w600),
-                        ),
-                      ]),
-                    ],
                   ],
                 ),
               ),

@@ -108,7 +108,7 @@ const failures = [];
 console.log("\n  Spike A — retrieval check\n" + "  " + "─".repeat(72) + "\n");
 
 for (const testCase of CASES) {
-  const results = search(testCase.q, { limit: 3 });
+  const results = search(testCase.q, { limit: 3, includeDrafts: true });
   const above = results.filter((r) => r.score >= RELEVANCE_FLOOR);
   const top = above[0];
 
@@ -141,11 +141,11 @@ for (const testCase of CASES) {
 console.log("  " + "─".repeat(72));
 console.log(`\n  ${passed}/${CASES.length} passed  (relevance floor: ${RELEVANCE_FLOOR})\n`);
 
-// Informational: these reach the model by design. Shown so the behaviour is
-// visible rather than surprising, but never asserted on.
-console.log("  Passed through to the model for scope enforcement:");
+// Informational lexical scores only. Answer policy may reject these before
+// generation even when the ranker finds overlapping words.
+console.log("  Lexical overlap only (answer policy is tested separately):");
 for (const q of MODEL_LAYER_CASES) {
-  const top = search(q, { limit: 1 }).filter((r) => r.score >= RELEVANCE_FLOOR)[0];
+  const top = search(q, { limit: 1, includeDrafts: true }).filter((r) => r.score >= RELEVANCE_FLOOR)[0];
   console.log(`    · "${q}" → ${top ? `${top.id} (${top.score})` : "nothing"}`);
 }
 console.log("");

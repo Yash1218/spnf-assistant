@@ -19,6 +19,19 @@ source does not mean it endorsed this app.
 
 ## Approved research starting points
 
+The expanded [SPNF Assistant resource catalogue](SPNF_Assistant_Resources.md)
+is the research queue for this work. Its links and descriptions are not yet
+claim-level verification. Keep SPNF teaching, government natural-farming
+guidance, scientific research and case studies distinct using its source types.
+
+The [Phase 1 publication policy](06_Phase_1.md) enforces this distinction in code.
+Use `review_status: draft` until checking is complete. Promotion to
+`source-backed` requires structured `references` (source type, organization,
+document, exact page/section and URL), `source_checked_by` and a quoted
+`source_checked_at` date. Promotion to `expert-reviewed` additionally requires
+a named `reviewed_by` and quoted `reviewed_at` date. See the
+[backend frontmatter example](../backend/README.md#content-eligibility).
+
 | ID | Authority | What it supports | Link | Use rule |
 |---|---|---|---|---|
 | ICAR-NF-2025 | ICAR, *Indian Farming*, “Production techniques in natural farming” (Aug 2025, pp. 18–22) | Natural-farming components; Beejamrit, Jivamrit, Acchadana, Whapasa and plant-protection overview | https://www.icar.gov.in/sites/default/files/2025-12/August_2025%20Indian%20Farming.pdf | Summarise in our own words; record page number for each quantity. |
@@ -26,7 +39,9 @@ source does not mean it endorsed this app.
 | ICAR-CIRCOT-NAGPUR-2026 | ICAR–Central Institute for Research on Cotton Technology | Local Vidarbha context: soil health, Beejamrut and Jeevamrut awareness in Kalmeshwar, Nagpur | https://circot.icar.gov.in/promoting-soil-health-management-and-balanced-fertilizer-use-mgmg-adopted-villages-april-30-2026 | Context only; not a crop-dose recommendation. |
 | ICAR-DFR-2026 | ICAR–Directorate of Floricultural Research, Pune | Training/demonstration evidence for Jeevamrit, Beejamrit and Ghan Jeevamrit | https://icar.gov.in/en/icar-dfr-pune-organises-training-cum-demonstration-programme-natural-farming-and-scientific | Context only; use a technical source for exact quantities. |
 
-## Immediate article audit
+## Initial article audit (Phase 1)
+
+This table records the initial draft state. The completed source checks and current publication decisions are in [Phase 2](07_Phase_2.md). Both language versions of all five topics are now source-backed; expert review remains pending.
 
 | Existing article | Current state | Needed before source-backed status |
 |---|---|---|
@@ -56,4 +71,6 @@ For every Marathi and English pair, capture:
 - Reviewer decision: approve / changes requested
 - Date and notes
 
-Only then replace `reviewed_by: PENDING` in the Markdown frontmatter.
+Only then replace `reviewed_by: PENDING`, record `reviewed_at`, and set
+`review_status: expert-reviewed` in the Markdown frontmatter. Do not skip
+the source-check metadata or exact references.

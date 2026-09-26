@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show AssetBundle, rootBundle;
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import '../models/article.dart';
 
 /// Loads the knowledge base bundled into the APK and searches it on-device.
@@ -10,7 +11,7 @@ import '../models/article.dart';
 /// ## Why this search is simpler than the backend's
 ///
 /// The backend's TF-IDF + alias ranking feeds retrieved articles to the model,
-/// so its precision directly determines answer quality; it is tested at 22/22
+/// so its precision directly determines answer quality; it has a retrieval suite
 /// and is the single source of truth for that path.
 ///
 /// This one only powers the Learn tab's search box, where the user reads the
@@ -19,8 +20,14 @@ import '../models/article.dart';
 /// forever — a real maintenance trap for the sake of a browse feature.
 /// So: substring and token matching, deliberately.
 class ContentService {
-  ContentService._();
-  static final ContentService instance = ContentService._();
+  ContentService({this.allowDrafts = false, AssetBundle? bundle})
+      : _bundle = bundle ?? rootBundle;
+  final AssetBundle _bundle;
+  final bool allowDrafts;
+  static final ContentService instance = ContentService(
+    allowDrafts: !kReleaseMode &&
+        const bool.fromEnvironment('ALLOW_DRAFT_CONTENT'),
+  );
 
   List<Article> _articles = const [];
   bool _loaded = false;
@@ -30,10 +37,11 @@ class ContentService {
 
   Future<void> load() async {
     if (_loaded) return;
-    final raw = await rootBundle.loadString('assets/index.json');
+    final raw = await _bundle.loadString('assets/index.json');
     final data = jsonDecode(raw) as Map<String, dynamic>;
     _articles = (data['articles'] as List)
         .map((e) => Article.fromJson(e as Map<String, dynamic>))
+        .where((article) => allowDrafts || article.eligible)
         .toList();
     _loaded = true;
   }

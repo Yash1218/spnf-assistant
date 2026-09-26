@@ -38,10 +38,7 @@ const _unitsEn = {
 
 /// Section headings whose content should not be spoken.
 ///
-/// Sources and the pending-verification notice are for the reader and the
-/// team, not for someone listening for a recipe. The on-screen amber banner
-/// already carries the warning visually, and it is also announced up front by
-/// [articleToSpeech] so a listener still hears it.
+/// Source lists are omitted from spoken article text.
 const _skipHeadings = {
   'sources',
   'संदर्भ',
@@ -166,23 +163,13 @@ String bodyToSpeech(String markdown, String lang) {
   return _expandUnits(out.join(' '), marathi);
 }
 
-/// Full spoken form of an article: title, the unverified warning if it
-/// applies, then the body.
+/// Full spoken form of an article: title followed by body.
 String articleToSpeech({
   required String title,
   required String body,
   required String lang,
-  required bool reviewed,
 }) {
-  final marathi = lang == 'mr';
   final parts = <String>[_sentence(_inline(title))];
-
-  // A listener cannot see the amber banner, so say it.
-  if (!reviewed) {
-    parts.add(marathi
-        ? 'सूचना. ही माहिती अद्याप तज्ज्ञांकडून तपासलेली नाही.'
-        : 'Note. This information has not been expert-reviewed yet.');
-  }
 
   parts.add(bodyToSpeech(body, lang));
   return parts.where((p) => p.isNotEmpty).join(' ');

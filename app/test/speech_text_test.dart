@@ -113,22 +113,20 @@ Some **bold** text.
   });
 
   group('articleToSpeech', () {
-    test('announces the unverified warning, since it cannot be seen', () {
+    test('reads content without a review notice', () {
       final out = articleToSpeech(
         title: 'Jeevamrut',
         body: '## Summary\nText.',
         lang: 'en',
-        reviewed: false,
       );
-      expect(out, contains('not been expert-reviewed'));
+      expect(out, isNot(contains('expert-reviewed')));
     });
 
-    test('omits the warning for reviewed articles', () {
+    test('does not insert a review notice', () {
       final out = articleToSpeech(
         title: 'Jeevamrut',
         body: '## Summary\nText.',
         lang: 'en',
-        reviewed: true,
       );
       expect(out, isNot(contains('expert-reviewed')));
     });
@@ -138,7 +136,6 @@ Some **bold** text.
         title: 'Preparing Jeevamrut',
         body: 'Text.',
         lang: 'en',
-        reviewed: true,
       );
       expect(out.startsWith('Preparing Jeevamrut.'), isTrue);
     });

@@ -8,10 +8,11 @@
     "node": ">=20"
   },
   "scripts": {
+    "test": "node --test test/answer.test.js test/api.test.js test/crop-conversation.test.js test/farming-answer.test.js test/transcribe.test.js",
     "build-index": "node scripts/build-index.js",
     "test-retrieval": "node scripts/test-retrieval.js",
-    "dev": "node --watch src/server.js",
-    "start": "node src/server.js"
+    "dev": "node --watch src/start.js",
+    "start": "node src/start.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.72.0",

@@ -1,7 +1,7 @@
 name: spnf_assistant
 description: AI-powered Subhash Palekar Natural Farming assistant.
 publish_to: "none"
-version: 0.1.0+1
+version: 0.2.2+6
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -37,3 +37,4 @@ flutter:
     # with no connectivity. Regenerate with: npm run build-index in ../backend,
     # then copy backend/index.json here.
     - assets/index.json
+    - assets/logo.png

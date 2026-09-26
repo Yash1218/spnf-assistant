@@ -47,7 +47,6 @@
     background: var(--accent-soft); color: var(--accent);
     padding: 1px 7px; border-radius: 99px; font-size: 11px;
   }
-  .src.unreviewed { background: #fdf4e3; color: var(--warn); }
   .empty { text-align: center; color: var(--muted); margin-top: 12vh; font-size: 14px; }
   .empty code {
     display: inline-block; margin: 4px; padding: 5px 10px; background: var(--card);
@@ -107,7 +106,7 @@ const status = document.getElementById('status');
 const history = [];
 
 fetch('/api/health').then(r => r.json()).then(h => {
-  status.textContent = `${h.articles} articles · ${h.model}` + (h.apiKeyConfigured ? '' : ' · ⚠ no API key');
+  status.textContent = `${h.eligibleArticles} eligible articles · ${h.provider} · ${h.model}` + (h.configured ? '' : ' · ⚠ no API key') + (h.draftMode ? ' · DEVELOPMENT DRAFT PREVIEW' : '');
 }).catch(() => { status.textContent = '⚠ server unreachable'; });
 
 document.querySelectorAll('.empty code').forEach(el => {
@@ -153,14 +152,15 @@ form.addEventListener('submit', async (e) => {
       const meta = document.createElement('div');
       meta.className = 'meta';
       const bits = [`${data.latencyMs} ms`, data.lang];
-      if (data.outOfScope) bits.push('out of scope — no model call');
+      if (data.outOfScope) bits.push('unsupported — no model call');
+      if (data.needsClarification) bits.push('clarification — no model call');
       if (data.usage) bits.push(`${data.usage.input_tokens}in/${data.usage.output_tokens}out`);
       meta.append(document.createTextNode(bits.join(' · ')));
 
       for (const s of data.sources ?? []) {
         const tag = document.createElement('span');
-        tag.className = 'src' + (s.reviewed ? '' : ' unreviewed');
-        tag.textContent = s.title + (s.reviewed ? '' : ' (unreviewed)');
+        tag.className = 'src';
+        tag.textContent = s.title;
         tag.title = `score ${s.score}`;
         meta.appendChild(tag);
       }
@@ -170,6 +170,7 @@ form.addEventListener('submit', async (e) => {
       // the plain question, not the retrieval context, to keep history small.
       history.push({ role: 'user', content: question });
       history.push({ role: 'assistant', content: data.answer });
+      if (history.length > 12) history.splice(0, history.length - 12);
     }
   } catch (err) {
     pending.querySelector('.bubble').textContent = `⚠ ${err.message}`;

@@ -19,12 +19,15 @@ import { fileURLToPath } from "node:url";
 import { loadIndex, getIndex, search } from "./retrieve.js";
 import { answerQuestion } from "./answer.js";
 import { stats as cacheStats } from "./cache.js";
-import { getProvider, RateLimitError, NotConfiguredError } from "./providers/index.js";
-import { transcribeMarathi } from "./transcribe.js";
+import { getProvider, providerName, RateLimitError, NotConfiguredError } from "./providers/index.js";
+import { transcribeMarathi, isConfigured as transcriptionConfigured } from "./transcribe.js";
+import { allowDraftContent, isEligible } from "./content-policy.js";
+import { validateQuestion, BadRequestError } from "./question.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const app = express();
+export const app = express();
 const PORT = process.env.PORT ?? 3000;
+const HOST = process.env.HOST ?? "0.0.0.0";
 
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
@@ -42,10 +45,14 @@ app.get("/api/health", (req, res) => {
   const provider = getProvider();
   res.json({
     ok: true,
-    provider: process.env.AI_PROVIDER ?? "gemini",
+    provider: providerName(),
     model: provider.MODEL,
     configured: provider.isConfigured(),
+    transcriptionConfigured: transcriptionConfigured(),
+    answerMode: process.env.ANSWER_MODE === 'strict' ? 'strict' : 'farming',
     articles: index.articleCount,
+    eligibleArticles: index.articles.filter(isEligible).length,
+    draftMode: allowDraftContent(),
     builtAt: index.builtAt,
     cache: cacheStats(),
   });
@@ -55,13 +62,16 @@ app.get("/api/articles", (req, res) => {
   const { lang } = req.query;
   const articles = getIndex()
     .articles.filter((a) => !lang || a.lang === lang)
-    .map(({ id, lang, title, topic, audience, reviewed }) => ({
+    .filter((a) => allowDraftContent() || isEligible(a))
+    .map(({ id, lang, title, topic, audience, reviewed, reviewStatus, references }) => ({
       id,
       lang,
       title,
       topic,
       audience,
       reviewed,
+      reviewStatus,
+      references,
     }));
   res.json({ count: articles.length, articles });
 });
@@ -69,7 +79,7 @@ app.get("/api/articles", (req, res) => {
 app.get("/api/articles/:id", (req, res) => {
   const lang = req.query.lang ?? "en";
   const article = getIndex().articles.find(
-    (a) => a.id === req.params.id && a.lang === lang,
+    (a) => a.id === req.params.id && a.lang === lang && (allowDraftContent() || isEligible(a)),
   );
   if (!article) {
     return res.status(404).json({
@@ -77,8 +87,8 @@ app.get("/api/articles/:id", (req, res) => {
       message: `No article "${req.params.id}" in language "${lang}".`,
     });
   }
-  const { id, title, topic, audience, reviewed, body } = article;
-  res.json({ id, lang, title, topic, audience, reviewed, body });
+  const { id, title, topic, audience, reviewed, reviewStatus, references, body } = article;
+  res.json({ id, lang, title, topic, audience, reviewed, reviewStatus, references, body });
 });
 
 app.post("/api/search", (req, res) => {
@@ -88,7 +98,11 @@ app.post("/api/search", (req, res) => {
       .status(400)
       .json({ error: "bad_request", message: "Body must include a non-empty 'query' string." });
   }
-  const results = search(query, { lang, limit: limit ?? 5 });
+  if (query.length > 2000 || (lang !== undefined && !["mr", "en"].includes(lang)) ||
+      (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 20))) {
+    return res.status(400).json({ error: "bad_request", message: "Use a query up to 2000 characters, lang mr/en and limit 1–20." });
+  }
+  const results = search(query, { lang, limit: limit ?? 5, includeDrafts: allowDraftContent() });
   res.json({ query, results: results.map(({ body, ...rest }) => rest) });
 });
 
@@ -99,7 +113,9 @@ app.post(
     if (!req.file?.buffer) {
       return res.status(400).json({ error: "bad_request", message: "Attach a short audio recording as 'audio'." });
     }
-    const result = await transcribeMarathi(req.file.buffer, req.file.originalname);
+    const lang = req.body.lang ?? 'mr';
+    if (!['mr', 'en'].includes(lang)) return res.status(400).json({message:'lang must be mr or en'});
+    const result = await transcribeMarathi(req.file.buffer, req.file.originalname, lang);
     res.json(result);
   }),
 );
@@ -107,21 +123,9 @@ app.post(
 app.post(
   "/api/ask",
   wrap(async (req, res) => {
-    const { question, history, source } = req.body ?? {};
-    if (typeof question !== "string" || question.trim() === "") {
-      return res.status(400).json({
-        error: "bad_request",
-        message: "Body must include a non-empty 'question' string.",
-      });
-    }
-    if (history !== undefined && !Array.isArray(history)) {
-      return res
-        .status(400)
-        .json({ error: "bad_request", message: "'history' must be an array if provided." });
-    }
-
+    const { question, ...options } = validateQuestion(req.body ?? {});
     const started = Date.now();
-    const result = await answerQuestion(question.trim(), { history, source });
+    const result = await answerQuestion(question, options);
     res.json({ ...result, latencyMs: Date.now() - started });
   }),
 );
@@ -129,6 +133,12 @@ app.post(
 // Error handler. Provider-neutral: adapters normalise their own SDK errors
 // into RateLimitError / NotConfiguredError before they reach here.
 app.use((error, req, res, next) => {
+  if (error instanceof BadRequestError || error.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "bad_request", message: error instanceof BadRequestError ? error.message : "Invalid JSON body." });
+  }
+  if (error.type === "entity.too.large" || error.code === "LIMIT_FILE_SIZE") {
+    return res.status(413).json({ error: "too_large", message: "Request exceeds the size limit." });
+  }
   if (error instanceof NotConfiguredError) {
     console.error("Provider not configured:", error.message);
     return res.status(500).json({ error: "not_configured", message: error.message });
@@ -154,21 +164,27 @@ app.use((error, req, res, next) => {
   res.status(500).json({ error: "internal_error", message: error.message ?? "Something went wrong." });
 });
 
-try {
-  const index = loadIndex();
-  const provider = getProvider();
-  app.listen(PORT, () => {
-    console.log(`\n  SPNF Assistant API - http://localhost:${PORT}`);
-    console.log(`  Provider: ${process.env.AI_PROVIDER ?? "gemini"} (${provider.MODEL})`);
-    console.log(`  Index: ${index.articleCount} articles, built ${index.builtAt}`);
-    if (!provider.isConfigured()) {
-      console.log("\n  [!] No API key for this provider - /api/ask will fail.");
-      console.log("      Gemini (free): https://aistudio.google.com/apikey");
-      console.log("      Then put GEMINI_API_KEY=... in backend/.env");
-    }
-    console.log("");
-  });
-} catch (error) {
-  console.error(`\n  Startup failed: ${error.message}\n`);
-  process.exit(1);
+export function startServer() {
+  try {
+    const index = loadIndex();
+    const provider = getProvider();
+    return app.listen(PORT, HOST, () => {
+      console.log(`\n  SPNF Assistant API - http://${HOST}:${PORT}`);
+      console.log(`  Provider: ${providerName()} (${provider.MODEL})`);
+      console.log(`  Draft preview: ${allowDraftContent() ? "ON - development only" : "OFF"}`);
+      console.log(`  Index: ${index.articleCount} articles, built ${index.builtAt}`);
+      if (!provider.isConfigured()) {
+        console.log(`\n  [!] No API key for ${providerName()} - grounded generation is unavailable.`);
+        console.log("      Configure the selected provider in backend/.env; see .env.example.");
+      }
+      console.log("");
+    });
+  } catch (error) {
+    console.error(`\n  Startup failed: ${error.message}\n`);
+    process.exit(1);
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  startServer();
 }

@@ -6,11 +6,11 @@ import '../services/api_service.dart';
 import '../services/content_service.dart';
 import '../services/speech_service.dart';
 import '../services/speech_text.dart';
-import '../services/whisper_voice_input_service.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../widgets/speak_button.dart';
-import '../widgets/voice_sheet.dart';
+import '../widgets/app_brand.dart';
+import '../widgets/voice_conversation_sheet.dart';
 import '../widgets/crop_query_sheet.dart';
 import 'article_screen.dart';
 
@@ -78,6 +78,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final result = await ApiService.instance.ask(
       trimmed,
       source: spoken ? 'voice' : 'text',
+      lang: widget.lang,
     );
     if (!mounted) return;
 
@@ -110,63 +111,21 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Runs the voice flow: check what is blocking, warn if needed, listen,
   /// then send whatever was heard.
   Future<void> _askByVoice() async {
-    if (_busy) return;
-    final s = S(widget.lang);
-    final messenger = ScaffoldMessenger.of(context);
-
-    // Voice input is cloud-backed, so it cannot work offline. Say so rather
-    // than opening a mic that will never hear anything.
-    if (!widget.online) {
-      messenger.showSnackBar(SnackBar(content: Text(s.voiceNeedsInternet)));
-      return;
-    }
-
-    // Anything already speaking must stop before the mic opens, or the phone
-    // records its own voice.
+    if (_busy || !widget.online) return;
     await SpeechService.instance.stop();
-
-    if (!await WhisperVoiceInputService.instance.hasPermission()) {
-      if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(s.micDenied)));
-      }
-      return;
-    }
     if (!mounted) return;
-
-    /* Legacy native recognizer gate (replaced by backend Whisper).
-    switch (blocker) {
-      case VoiceInputBlocker.noPermission:
-        messenger.showSnackBar(SnackBar(content: Text(s.micDenied)));
-        return;
-      case VoiceInputBlocker.unavailable:
-        messenger.showSnackBar(SnackBar(content: Text(s.sttUnavailable)));
-        return;
-      case VoiceInputBlocker.languageMissing:
-        // Not fatal — recognition falls back to English. Warn and continue.
-        messenger.showSnackBar(
-          SnackBar(content: Text(s.sttLanguageMissing)),
-        );
-      case VoiceInputBlocker.none:
-        break;
-    }
-
-    */
-    final heard = await VoiceSheet.show(context, widget.lang);
-    if (!mounted) return;
-
-    if (heard == null || heard.trim().isEmpty) {
-      // Speak the failure too — a non-reader would otherwise get silence and
-      // no idea whether the app heard them.
-      SpeechService.instance.speak(
-        id: 'nothing-heard',
-        text: s.didNotCatch,
-        lang: widget.lang,
-      );
-      messenger.showSnackBar(SnackBar(content: Text(s.didNotCatch)));
-      return;
-    }
-
-    await _send(heard, spoken: true);
+    await showModalBottomSheet<void>(
+      context: context, isScrollControlled: true, useSafeArea: true,
+      builder: (_) => VoiceConversationSheet(lang: widget.lang, onTurn: (question, result) {
+        if (!mounted) return;
+        setState(() {
+          _messages.add(ChatMessage(text: question, fromUser: true));
+          _messages.add(ChatMessage(text: result.answer, fromUser: false,
+            sources: result.sources, isError: result.isError, cached: result.cached));
+        });
+        _scrollToEnd();
+      }),
+    );
   }
 
   Future<void> _startCropQuery() async {
@@ -281,7 +240,7 @@ class _Welcome extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.eco, size: 56, color: AppTheme.seed),
+          const AppLogo(size: 88),
           const SizedBox(height: 20),
           Text(
             s.welcomeTitle,
@@ -433,7 +392,6 @@ class _Bubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = message;
-    final s = S(lang);
 
     if (m.fromUser) {
       return Padding(
@@ -512,24 +470,10 @@ class _Bubble extends StatelessWidget {
                 for (final source in m.sources)
                   ActionChip(
                     onPressed: () => onSourceTap?.call(source),
-                    avatar: Icon(
-                      source.reviewed
-                          ? Icons.article_outlined
-                          : Icons.warning_amber,
-                      size: 16,
-                      color: source.reviewed ? AppTheme.seed : AppTheme.warn,
-                    ),
-                    label: Text(
-                      source.reviewed
-                          ? source.title
-                          : '${source.title} · ${s.unreviewed}',
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
-                    backgroundColor:
-                        source.reviewed ? AppTheme.card : AppTheme.warnBg,
-                    side: BorderSide(
-                      color: source.reviewed ? AppTheme.line : AppTheme.warn,
-                    ),
+                    avatar: const Icon(Icons.article_outlined, size: 16, color: AppTheme.seed),
+                    label: Text(source.title, style: const TextStyle(fontSize: 12.5)),
+                    backgroundColor: AppTheme.card,
+                    side: const BorderSide(color: AppTheme.line),
                     visualDensity: VisualDensity.compact,
                   ),
               ],

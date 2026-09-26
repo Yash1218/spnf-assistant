@@ -18,14 +18,14 @@ class S {
   String get appName => _('SPNF सहाय्यक', 'SPNF Assistant');
   String get askTab => _('विचारा', 'Ask');
   String get learnTab => _('शिका', 'Learn');
-  String get cropHelp => _('पिकाबद्दल मदत घ्या', 'Get crop help');
+  String get cropHelp => _('नैसर्गिक शेतीतील पीक प्रश्न', 'Natural farming crop question');
 
   String get askHint => _('तुमचा प्रश्न विचारा…', 'Ask your question…');
   String get send => _('पाठवा', 'Send');
   String get searchHint => _('माहिती शोधा…', 'Search the knowledge base…');
 
   String get welcomeTitle => _(
-      'नैसर्गिक शेतीबद्दल काहीही विचारा', 'Ask anything about natural farming');
+      'सुभाष पाळेकर नैसर्गिक शेतीबद्दल विचारा', 'Ask about SPNF');
   String get welcomeBody => _(
         'मराठीत किंवा इंग्रजीत प्रश्न विचारा. मी सुभाष पाळेकर नैसर्गिक शेतीबद्दल मदत करेन.',
         'Ask in Marathi or English. I can help with Subhash Palekar Natural Farming.',
@@ -61,8 +61,15 @@ class S {
         'Still working — this can take a moment',
       );
   String get sources => _('संदर्भ', 'Sources');
-  String get unreviewed => _('तपासणी बाकी', 'unverified');
   String get noResults => _('काही सापडले नाही', 'Nothing found');
+  String get contentPending => _(
+        'स्रोत तपासलेली माहिती तयार केली जात आहे. सध्या वाचण्यासाठी लेख उपलब्ध नाहीत.',
+        'Source-checked learning content is being prepared. No articles are available yet.',
+      );
+  String get draftPreview => _(
+        'विकास चाचणी — अप्रमाणित मसुदे; शेतातील वापरासाठी नाही',
+        'Development preview — unverified drafts; not for field use',
+      );
   String get clearChat => _('संभाषण पुसा', 'Clear chat');
 
   // --- Voice input ---
@@ -107,10 +114,6 @@ class S {
         'Text-to-speech is not available on this phone.',
       );
 
-  String get unreviewedWarning => _(
-        'ही माहिती अद्याप तज्ज्ञांकडून तपासलेली नाही. शेतात वापरण्यापूर्वी खात्री करून घ्या.',
-        'This content has not been expert-reviewed yet. Verify before acting on it.',
-      );
 
   String get topicFundamentals => _('मूलभूत माहिती', 'Fundamentals');
   String get topicNaturalInputs => _('नैसर्गिक निविष्ठा', 'Natural Inputs');

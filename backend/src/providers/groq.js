@@ -1,4 +1,4 @@
-/** Groq chat adapter for the broad farmer-assistant mode. */
+/** Groq chat adapter for grounded SPNF answers. */
 
 import { NotConfiguredError, RateLimitError } from "./index.js";
 

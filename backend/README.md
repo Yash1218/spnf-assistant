@@ -1,111 +1,94 @@
 # SPNF Assistant — Backend
 
-Node API for grounded question answering over the curated SPNF knowledge base. The Flutter app is a client of this.
+Node/Express API for answers grounded in the curated SPNF knowledge base. Markdown is indexed into JSON; no database or vector service is required.
 
 ## Setup
 
-```bash
+For the existing Hostinger installation, see [deployment notes](deploy/README.md).
+
+```powershell
 cd backend
-npm install
-cp .env.example .env        # then add your Anthropic API key
+npm ci
+Copy-Item .env.example .env # first setup only
 npm run build-index
 npm run dev
 ```
 
-Open <http://localhost:3000> for the test page.
+Open http://localhost:3000 for the test page. Add the selected provider's key to `.env`. `AI_PROVIDER` accepts `groq` (default), `gemini` or `claude`. Their model overrides are `GROQ_CHAT_MODEL`, `GEMINI_MODEL` and `CLAUDE_MODEL`; use an ID available to your account. Model availability and live generation are not checked by the offline tests.
 
-> **Windows note:** use `copy .env.example .env` in `cmd`, or `Copy-Item .env.example .env` in PowerShell.
+Voice transcription independently requires `GROQ_API_KEY`, even when chat uses another provider. `GROQ_TRANSCRIBE_MODEL` overrides its model. No credentials belong in the APK.
 
-## Commands
+## Content eligibility
 
-| Command | What it does |
+All 10 current articles are source-backed with exact references; expert review is pending. **Normal mode does not answer from or expose drafts.** A refusal does not require an API key. The development preview requires `ALLOW_DRAFT_CONTENT=1`; `NODE_ENV=production` overrides and disables that setting. Restart the server after configuration or index changes.
+
+| Article status | Behavior |
 |---|---|
-| `npm run build-index` | Rebuild `index.json` from `content/`. **Run after every content edit.** |
-| `npm run test-retrieval` | Spike A — retrieval quality check. Costs nothing, no model call. |
-| `npm run dev` | Start with auto-reload |
-| `npm start` | Start normally |
+| Missing status / `draft` | Excluded normally; available only in development preview |
+| `source-backed` | Eligible, with an expert-review-pending warning |
+| `expert-reviewed` | Eligible, with named reviewer metadata |
+
+Warnings are included in answer text so a voice user hears them as well. A source link alone never promotes a draft.
+
+For a source-backed article, add this frontmatter **after checking its claims**:
+
+```yaml
+review_status: source-backed
+source_checked_by: "Name of person who checked the claims"
+source_checked_at: "YYYY-MM-DD"
+reviewed_by: PENDING
+references:
+  - source_type: SPNF_GOVT_TRAINING
+    organization: "Publisher"
+    document: "Exact document title"
+    locator: "Exact page or section"
+    url: "https://publisher.example/document"
+```
+
+This is a template, not a verified citation. Replace every placeholder. Expert approval additionally requires `review_status: expert-reviewed`, a named `reviewed_by`, and quoted `reviewed_at: "YYYY-MM-DD"`. The builder rejects missing provenance or approval fields and duplicate article/language keys.
+
+Source categories come from [SPNF_Assistant_Resources.md](../docs/SPNF_Assistant_Resources.md); allowed values are in `src/content-policy.js`. References survive indexing, enter model context, and are returned with citations. The prompt distinguishes SPNF teachings from government guidance, research and case studies.
+
+## Answer flow
+
+1. Validate the question and up to six user/assistant history pairs.
+2. Reject obvious excluded topics and retrieve only eligible articles, using keyword, alias and transliteration matching.
+3. For recognised short follow-ups such as “How much should I use?”, find the most recent clear topic. Stop at unrelated questions. Ask for the subject if no clear topic exists.
+4. If no article clears the relevance threshold, return a Marathi/English limitation message without a model call.
+5. Otherwise send the relevant articles, provenance and bounded history to the chosen provider. The prompt requires refusal when those articles do not support the requested claim.
+
+Keyword overlap is not proof that an answer is supported. The prompt provides the second layer of scope enforcement; live evaluation is still required. Follow-up recognition is deliberately conservative and is not a general conversation resolver.
+
+Only first-turn answers are cached. Keys preserve question wording, negation, order and numbers, and include language, article content/review status/references, system prompt, provider, model and preview mode. Earlier cache keys are ignored. Set `CACHE_DISABLED=1` to bypass caching. Questions are logged locally by default; `QUERY_LOG=0` disables the file log.
 
 ## API
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/health` | Liveness, model, index stats |
-| `GET /api/articles?lang=mr` | All article metadata — the Flutter app uses this to bundle content |
-| `GET /api/articles/:id?lang=mr` | One article's full text |
-| `POST /api/search` | Retrieval only. **No model call, no cost** — use this to tune ranking |
-| `POST /api/ask` | Grounded answer |
+| `GET /api/health` | Selected provider/model, key presence, total/eligible article counts, preview mode and cache stats |
+| `GET /api/articles?lang=mr` | Eligible article metadata and references |
+| `GET /api/articles/:id?lang=mr` | Eligible article body and references |
+| `POST /api/search` | Retrieval without generation: `{query, lang?, limit?}` |
+| `POST /api/ask` | `{question, history?, lang?, source?}` |
+| `POST /api/transcribe` | Multipart `audio` recording, max 10 MB; Marathi transcription |
 
-```bash
-curl -X POST http://localhost:3000/api/ask \
-  -H "Content-Type: application/json" \
-  -d '{"question":"जीवामृत कसे तयार करावे?"}'
-```
+`question`/`query`: up to 2000 characters. `lang`: `mr` or `en`; omitted language is detected. `source`: `text` or `voice`. History alternates user/assistant, at most 12 entries, at most 12000 characters each. Search limit is 1–20.
 
-`/api/ask` accepts an optional `history` array of `{role, content}` for follow-up questions. The API is stateless — the client owns the conversation.
+Ask responses include `answer`, `sources`, `lang`, `outOfScope`, `needsClarification`, `cached`, `model` and `usage`. Code-level limitation/clarification responses have null model/usage. `outOfScope` indicates a code-level limitation, not an automated assessment of generated prose. No broad general-guidance fallback exists.
 
-## How it works
+## Commands and validation
 
-```
-question -> tokenize (Marathi + English) -> keyword search over index.json
-              |
-              +-- nothing above relevance floor -> refuse in code, no API call
-              |
-              +-- matches -> top 3 articles as context -> Claude -> grounded answer
-```
+| Command | Purpose |
+|---|---|
+| `npm run build-index` | Validate Markdown and rebuild `index.json` |
+| `npm test` | Offline policy, cache, provenance, validation and HTTP regression tests |
+| `npm run test-retrieval` | 36 ranking cases, explicitly including drafts as test fixtures |
+| `npm run dev` | Run with reload |
+| `npm start` | Run normally |
 
-### Why there is no vector database
+After content changes, rebuild, restart the backend and copy `index.json` to `../app/assets/index.json`, then rebuild the app. Over-the-air content sync is not implemented.
 
-The full corpus at 50–70 articles is roughly 45,000 tokens. At that size a TF-IDF score with an alias boost is faster, free, debuggable, and handles Marathi transliteration (`jeevamrut` / `jivamrut` / `जीवामृत`) better than embeddings — because the alias lists are explicit rather than hoped-for. A vector DB here would be infrastructure and cost for no benefit.
+Tests never verify the agricultural claims in the drafts. Source checking and expert review follow [the source register](../docs/05_Source_Register.md). Live provider quality, real phone audio and deployment remain separate validation work.
+# Current answer mode
 
-Revisit this if the corpus passes ~200 articles or if `npm run test-retrieval` starts failing on real field questions that alias additions can't fix.
-
-### Two layers of scope control
-
-1. **In code** — if retrieval finds nothing above `RELEVANCE_FLOOR`, the server returns a scoped refusal *without calling the API*. It cannot hallucinate, because no model runs. Cheap and certain.
-2. **In the system prompt** — for everything retrieval does find, the model is told to answer only from that context and to refuse what falls outside its stated scope.
-
-Layer 1 matters most. Never rely on the prompt alone.
-
-Some questions can only be caught by layer 2. *"How do I treat my cow's fever?"* shares "cow" and "treat" with the Beejamrut article and scores above the floor — telling livestock apart from a dung source needs meaning, not word counts. An evidence gate requiring two matched terms was tried and rejected a legitimate Marathi question, so it was reverted. **Don't overfit the ranker to these; they belong in the gold answer set.**
-
-## Adding content
-
-1. Create `content/<id>.<lang>.md` — see any existing article for the frontmatter shape.
-2. Fill `aliases:` generously. **Every spelling a farmer might type**, in both scripts. This is the single highest-value field for retrieval.
-3. `npm run build-index`
-4. `npm run test-retrieval` — add cases for the new topic.
-
-Frontmatter is validated at build time; the build fails on a missing required field.
-
-### Content rules
-
-- `reviewed_by: PENDING` means **not shown to farmers.** The build prints a count, the API returns a `reviewed` flag, and the test page tags unreviewed sources in amber.
-- Never paste text from a copyrighted book. Write original content grounded in the sources listed in `docs/02_Requirements.md` §5.1.
-
-> ⚠️ **All six seed articles are `PENDING` — prototype scaffolding written to exercise the pipeline, not verified SPNF guidance.** They must be checked against a primary source and expert-reviewed before anyone sees them.
-
-## Tuning
-
-| Knob | Where | Notes |
-|---|---|---|
-| `RELEVANCE_FLOOR` | `src/retrieve.js` | Lower = more answers + more hallucination risk. Higher = more false refusals |
-| `WEIGHT` | `src/retrieve.js` | Tune against the gold set, not intuition. Change last |
-| `EFFORT` | `src/answer.js` | `medium` default. Raise to `high` if refusal/clarification calls are weak |
-| `MAX_TOKENS` | `src/answer.js` | 2000 — deliberately short. Farmer-facing answers, not essays |
-| `SYSTEM_PROMPT` | `src/answer.js` | The reliability rules live here |
-
-## Cost
-
-~3K input + ~500 output tokens per question. On `claude-opus-5` that's roughly **$27.50 per 1,000 questions**. Out-of-scope questions cost nothing — they never reach the API.
-
-Check `usage.cache_read_input_tokens` in the `/api/ask` response. If it stays zero across repeated requests, the system prompt is below the model's minimum cacheable length and caching isn't helping.
-
-Once the gold set exists, benchmark `claude-sonnet-5` against it — at $11 per 1,000 it's 2.5× cheaper, and if quality holds that's the better call.
-
-## Next
-
-- [ ] Replace seed articles with verified content (see `docs/02_Requirements.md` §5)
-- [ ] Grow `test-retrieval.js` with real questions from field visit #1
-- [ ] Build the gold answer set — the model-layer scope cases live there
-- [ ] Add streaming to `/api/ask` for better perceived latency
-- [ ] `GET /api/articles` content sync for the Flutter app's offline bundle
+The default is now `ANSWER_MODE=farming`: general farming answers with eligible SPK articles as optional context. `ANSWER_MODE=strict` enables the historical article-only behavior described below. See [release notes](../docs/08_Farming_And_Voice.md). No live web lookup is connected. Groq transcription accepts multipart `lang=mr|en` (default mr).

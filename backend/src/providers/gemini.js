@@ -1,5 +1,5 @@
 /**
- * Google Gemini adapter — the default provider.
+ * Google Gemini adapter — selected with AI_PROVIDER=gemini.
  *
  * Uses the REST API via Node's built-in fetch, so there is no SDK dependency
  * to install or keep current.

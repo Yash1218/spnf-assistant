@@ -3,7 +3,8 @@ id: what-is-spnf
 lang: en
 title: What is Subhash Palekar Natural Farming?
 topic: fundamentals
-audience: [beginner]
+audience:
+  - beginner
 aliases:
   - spnf
   - what is spnf
@@ -14,49 +15,37 @@ aliases:
   - zbnf
   - नैसर्गिक शेती
   - सुभाष पाळेकर
-sources: [PENDING]
 reviewed_by: PENDING
-reviewed_on: null
-last_updated: 2026-09-01
+last_updated: '2026-09-23'
+review_status: source-backed
+source_checked_by: Codex (AI-assisted document check; not expert review)
+source_checked_at: '2026-09-23'
+reviewed_at: null
+references:
+  - source_type: SPNF_BACKGROUND
+    organization: NITI Aayog
+    document: Significant Contributors
+    locator: Shri Subhash Palekar
+    url: 'https://naturalfarming.niti.gov.in/significant-contributors/'
+  - source_type: GOVT_NATURAL_FARMING
+    organization: NITI Aayog
+    document: Natural Farming
+    locator: Definition and on-farm biomass recycling
+    url: 'https://naturalfarming.niti.gov.in/natural-farming/'
 ---
 
-## Summary
+## Meaning
 
-Subhash Palekar Natural Farming (SPNF) is a farming method that works with the natural processes already present in the soil, instead of relying on purchased chemical fertilizers and pesticides. Its central claim is that a healthy soil ecosystem can supply what a crop needs, provided the farmer supports the microorganisms that live in it.
+SPNF means Subhash Palekar Natural Farming, associated with Subhash Palekar of Maharashtra. Natural farming is a broader family of approaches; the sources here distinguish that background from Palekar's teaching.
 
-The approach is associated with Subhash Palekar and is widely practised in parts of Maharashtra and other Indian states.
+## Main ideas
 
-## The basic idea
+Natural farming combines crops, trees and livestock, recycles farm biomass, uses mulch and dung–urine preparations, and excludes synthetic chemical inputs.
 
-Conventional farming adds nutrients to the plant from outside. SPNF takes a different view: the nutrients are already present in the soil, but locked in forms the plant cannot absorb. The role of the farmer is to activate the soil microorganisms that unlock them.
+## Start learning
 
-This is why inputs like Jeevamrut are described as microbial cultures rather than fertilizers — they are meant to multiply soil life, not to feed the crop directly.
+Read the separate guides to Jeevamrut, Beejamrut, Ghanajeevamrut and mulching. Their references identify the particular training method described.
 
-## Why farmers consider it
+## What this app can establish
 
-- Sharply reduced spending on external inputs.
-- Inputs prepared from locally available materials — cow dung, cow urine, jaggery, pulse flour.
-- Less dependence on purchased chemicals and the credit often needed to buy them.
-- Improvement of soil health over time rather than depletion.
-
-## Is SPNF the same as organic farming?
-
-No, and this distinction matters.
-
-Organic farming is a broad category defined largely by what is *not* used — no synthetic chemicals. It often still relies on bought-in organic inputs, sometimes in large quantities.
-
-SPNF is a specific methodology with its own defined practices, its own preparations, and its own reasoning about how soil fertility works. It emphasises small quantities of locally-made inputs rather than bulk application of anything.
-
-An SPNF farm would generally qualify as organic. An organic farm is not necessarily practising SPNF.
-
-## Where to start
-
-A beginner usually starts by understanding the natural inputs — Jeevamrut and Beejamrut — and the practice of mulching, before moving to crop-specific application.
-
-## Notes
-
-Practices and terminology vary between regions and practitioners. Local guidance matters, especially on quantities and timing.
-
-## Sources
-
-⚠️ **PENDING VERIFICATION.** Prototype content, not yet checked against a primary source or reviewed by a domain expert. Must not be shown to farmers until it has been.
+This app does not establish guaranteed yields, zero expenses, organic certification or a complete crop nutrition plan.

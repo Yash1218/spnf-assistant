@@ -5,21 +5,18 @@
  * API calls. With this it is one call and nine free hits. During development
  * you re-run the same test questions dozens of times; those become free too.
  *
- * Stored as a plain JSON file so it survives restarts, can be inspected and
- * hand-edited, and can be committed before a demo to guarantee that the common
- * questions cost nothing and answer instantly even on bad village connectivity.
+ * Stored locally as a gitignored JSON file so it survives restarts. A cache
+ * hit avoids an upstream provider request; the app still needs the backend.
  *
- * Cache key: normalised question + language + the ids of the retrieved
- * articles. Including the article ids means the cache invalidates itself when
- * content changes — an edited Jeevamrut article will not keep serving the old
- * answer.
+ * Keys include the full question, language, ordered article content and review
+ * metadata, system prompt, provider, model and preview mode. Old key formats
+ * are not read, so earlier entries cannot bypass the publication policy.
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
-import { tokenize } from "./text.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CACHE_FILE = path.join(here, "..", "answer-cache.json");
@@ -48,14 +45,17 @@ function persist() {
   }
 }
 
-/**
- * Build a stable key. Tokenising means "What is Jeevamrut?" and
- * "what is jeevamrut" hit the same entry.
- */
-export function cacheKey(question, lang, articleIds) {
-  const normalised = tokenize(question).sort().join(" ");
-  const content = `${lang}|${[...articleIds].sort().join(",")}|${normalised}`;
-  return crypto.createHash("sha256").update(content).digest("hex").slice(0, 16);
+/** Build a versioned key without discarding question meaning. */
+export function cacheKey(question, lang, articles, { system, provider, model, draftMode }) {
+  // Preserve word order, negation, punctuation and quantities. Only equivalent
+  // Unicode and whitespace are normalised; retrieval tokens are not cache keys.
+  const normalised = question.normalize("NFC").trim().replace(/\s+/gu, " ");
+  const content = JSON.stringify({
+    version: 2, question: normalised, lang, system, provider, model, draftMode,
+    articles: articles.map(({ id, lang, title, topic, body, reviewStatus, reviewed, references }) =>
+      ({ id, lang, title, topic, body, reviewStatus, reviewed, references })),
+  });
+  return crypto.createHash("sha256").update(content).digest("hex");
 }
 
 /** @returns {object|null} the cached payload, or null on a miss */

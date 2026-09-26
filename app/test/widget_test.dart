@@ -7,29 +7,31 @@ import 'package:spnf_assistant/strings.dart';
 void main() {
   // Asset loading needs the binding up before anything reads rootBundle.
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async => ContentService.instance.load());
 
   group('ContentService (offline knowledge base)', () {
-    setUpAll(() async => ContentService.instance.load());
+    final content = ContentService();
+    setUpAll(() async => content.load());
 
     test('loads the bundled index', () {
-      expect(ContentService.instance.isLoaded, isTrue);
-      expect(ContentService.instance.articleCount, greaterThan(0));
+      expect(content.isLoaded, isTrue);
+      expect(content.articleCount, greaterThan(0));
     });
 
     test('finds Jeevamrut from an English query', () {
-      final results = ContentService.instance.search('jeevamrut', 'en');
+      final results = content.search('jeevamrut', 'en');
       expect(results, isNotEmpty);
       expect(results.first.id, 'jeevamrut');
     });
 
     test('finds Jeevamrut from a Marathi query', () {
-      final results = ContentService.instance.search('जीवामृत', 'mr');
+      final results = content.search('जीवामृत', 'mr');
       expect(results, isNotEmpty);
       expect(results.first.id, 'jeevamrut');
     });
 
     test('returns nothing for an out-of-scope query', () {
-      final results = ContentService.instance.search('zzzznotathing', 'en');
+      final results = content.search('zzzznotathing', 'en');
       expect(results, isEmpty);
     });
 
@@ -38,33 +40,33 @@ void main() {
     // which would hand a farmer the liquid recipe when they asked about the
     // storable solid — or vice versa.
     test('does not confuse jeevamrut with ghanajeevamrut', () {
-      expect(ContentService.instance.search('jeevamrut', 'en').first.id,
+      expect(content.search('jeevamrut', 'en').first.id,
           'jeevamrut');
-      expect(ContentService.instance.search('ghanajeevamrut', 'en').first.id,
+      expect(content.search('ghanajeevamrut', 'en').first.id,
           'ghanajeevamrut');
     });
 
     test('does not confuse them in Marathi either', () {
-      expect(ContentService.instance.search('जीवामृत', 'mr').first.id,
+      expect(content.search('जीवामृत', 'mr').first.id,
           'jeevamrut');
-      expect(ContentService.instance.search('घनजीवामृत', 'mr').first.id,
+      expect(content.search('घनजीवामृत', 'mr').first.id,
           'ghanajeevamrut');
     });
 
     test('finds the mulching article from Marathi and English', () {
-      expect(ContentService.instance.search('आच्छादन', 'mr').first.id,
+      expect(content.search('आच्छादन', 'mr').first.id,
           'acchadana');
-      expect(ContentService.instance.search('mulching', 'en').first.id,
+      expect(content.search('mulching', 'en').first.id,
           'acchadana');
     });
 
     test('groups articles by topic for the Learn tab', () {
-      final grouped = ContentService.instance.byTopic('mr');
+      final grouped = content.byTopic('mr');
       expect(grouped.keys, contains('natural-inputs'));
     });
 
     test('byId falls back to the other language rather than returning null', () {
-      final article = ContentService.instance.byId('jeevamrut', 'mr');
+      final article = content.byId('jeevamrut', 'mr');
       expect(article, isNotNull);
       expect(article!.id, 'jeevamrut');
     });
@@ -126,7 +128,7 @@ void main() {
     expect(find.text('जीवामृत म्हणजे काय?'), findsOneWidget);
   });
 
-  testWidgets('switching to the Learn tab shows bundled articles',
+  testWidgets('Learn shows source-backed content in normal mode',
       (tester) async {
     await tester.pumpWidget(const SpnfApp(initialLang: 'en'));
     await tester.pumpAndSettle();
@@ -134,9 +136,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.menu_book_outlined));
     await tester.pumpAndSettle();
 
-    expect(find.text('What is Subhash Palekar Natural Farming?'),
-        findsOneWidget);
-    // Seed content is unverified — that must be visible, not hidden.
-    expect(find.text('unverified'), findsWidgets);
+    expect(find.text(const S('en').contentPending), findsNothing);
+    expect(find.text('What is Subhash Palekar Natural Farming?'), findsOneWidget);
   });
 }
