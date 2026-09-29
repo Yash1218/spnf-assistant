@@ -2,7 +2,7 @@
 
 Learn now has Articles and Videos tabs. Videos and JPEG previews are bundled in
 `app/assets/videos/`, so playback needs no server, account or connection. This
-adds about 58 MB to the app before packaging. The original uploads remain in
+adds about 49 MB to the app before packaging. The original uploads remain in
 `assets/videos/`.
 
 The catalogue is `app/lib/models/video_lesson.dart`. Titles and descriptions
@@ -32,3 +32,9 @@ only preview JPEGs have black letterboxing trimmed.
 
 Validation: Flutter analysis and tests plus a release APK build. Playback and
 audio still need an Android device check; widget tests do not emulate the codec.
+
+## v0.3.1
+
+Removed the silent 46-second Jeevamrut intro and 51-second Beejamrut intro
+from the catalogue and app bundle at the user's request. Four videos remain.
+Original uploads are retained in the root assets folder.

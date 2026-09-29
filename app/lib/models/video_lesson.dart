@@ -24,14 +24,6 @@ class VideoLesson {
 
 const videoLessons = <VideoLesson>[
   VideoLesson(
-      'jeevamrut-intro',
-      'Jeevamrut · Introduction',
-      'जीवामृत · ओळख',
-      46,
-      'jeevamrut',
-      'Ingredients, mixing and an introduction to soil application.',
-      'साहित्य, मिश्रण आणि जमिनीत वापरण्याची ओळख.'),
-  VideoLesson(
       'jeevamrut-preparation',
       'Jeevamrut · Preparation',
       'जीवामृत · तयार करण्याची पद्धत',
@@ -39,14 +31,6 @@ const videoLessons = <VideoLesson>[
       'jeevamrut',
       'Watch the materials and mixing sequence for this liquid natural farming input.',
       'या द्रवरूप नैसर्गिक निविष्ठेचे साहित्य आणि मिश्रणाची क्रमवार माहिती पाहा.'),
-  VideoLesson(
-      'beejamrut-intro',
-      'Beejamrut · Introduction',
-      'बीजामृत · ओळख',
-      51,
-      'beejamrut',
-      'An introduction to seed treatment before sowing.',
-      'पेरणीपूर्वी बियाण्यांवर प्रक्रिया करण्याची ओळख.'),
   VideoLesson(
       'beejamrut-preparation',
       'Beejamrut · Preparation',

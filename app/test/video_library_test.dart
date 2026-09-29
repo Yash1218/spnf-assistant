@@ -30,8 +30,8 @@ void main() {
     expect(find.text('Watch and learn'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'बीजामृत');
     await tester.pumpAndSettle();
-    expect(find.text('Beejamrut · Introduction'), findsOneWidget);
-    expect(find.text('Jeevamrut · Introduction'), findsNothing);
+    expect(find.text('Beejamrut · Preparation'), findsOneWidget);
+    expect(find.text('Jeevamrut · Preparation'), findsNothing);
     await tester.enterText(find.byType(TextField), 'no such video');
     await tester.pumpAndSettle();
     expect(find.text('No videos found. Try another topic.'), findsOneWidget);
