@@ -4,6 +4,7 @@ import '../services/content_service.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'article_screen.dart';
+import 'video_library.dart';
 
 /// Browse and search the knowledge base. Works entirely offline — every
 /// article shown here is bundled inside the APK.
@@ -18,6 +19,7 @@ class LearnScreen extends StatefulWidget {
 class _LearnScreenState extends State<LearnScreen> {
   final _controller = TextEditingController();
   String _query = '';
+  bool _videos = false;
 
   @override
   void dispose() {
@@ -30,11 +32,32 @@ class _LearnScreenState extends State<LearnScreen> {
     final s = S(widget.lang);
     final content = ContentService.instance;
     final searching = _query.trim().isNotEmpty;
-    final results = searching ? content.search(_query, widget.lang) : const <Article>[];
+    final results =
+        searching ? content.search(_query, widget.lang) : const <Article>[];
     final grouped = content.byTopic(widget.lang);
 
     return Column(
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(
+                      value: false,
+                      icon: const Icon(Icons.article_outlined),
+                      label: Text(widget.lang == 'mr' ? 'लेख' : 'Articles')),
+                  ButtonSegment(
+                      value: true,
+                      icon: const Icon(Icons.ondemand_video),
+                      label: Text(widget.lang == 'mr' ? 'व्हिडिओ' : 'Videos')),
+                ],
+                selected: {_videos},
+                onSelectionChanged: (value) =>
+                    setState(() => _videos = value.first),
+              )),
+        ),
         if (content.allowDrafts)
           Padding(
             padding: const EdgeInsets.all(12),
@@ -47,7 +70,11 @@ class _LearnScreenState extends State<LearnScreen> {
             controller: _controller,
             onChanged: (value) => setState(() => _query = value),
             decoration: InputDecoration(
-              hintText: s.searchHint,
+              hintText: _videos
+                  ? (widget.lang == 'mr'
+                      ? 'व्हिडिओ शोधा...'
+                      : 'Search videos...')
+                  : s.searchHint,
               prefixIcon: const Icon(Icons.search),
               suffixIcon: searching
                   ? IconButton(
@@ -62,9 +89,11 @@ class _LearnScreenState extends State<LearnScreen> {
           ),
         ),
         Expanded(
-          child: searching
-              ? _SearchResults(results: results, lang: widget.lang)
-              : _TopicList(grouped: grouped, lang: widget.lang),
+          child: _videos
+              ? VideoLibrary(lang: widget.lang, query: _query)
+              : searching
+                  ? _SearchResults(results: results, lang: widget.lang)
+                  : _TopicList(grouped: grouped, lang: widget.lang),
         ),
       ],
     );
