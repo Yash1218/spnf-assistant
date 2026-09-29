@@ -38,3 +38,12 @@ audio still need an Android device check; widget tests do not emulate the codec.
 Removed the silent 46-second Jeevamrut intro and 51-second Beejamrut intro
 from the catalogue and app bundle at the user's request. Four videos remain.
 Original uploads are retained in the root assets folder.
+
+## v0.3.2
+
+The four retained videos have a landscape picture inside a portrait frame.
+The player now defaults to a 16:9 zoom that fills the view with that picture;
+users can switch to the original frame. Fullscreen requests landscape, preserves
+the same controller and playback position, and restores system UI/orientation
+on exit. Tap the fullscreen picture to show/hide overlaid controls. Controls
+include play/pause/replay, seeking, ten-second jumps, mute and a volume slider.

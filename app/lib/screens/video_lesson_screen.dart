@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../widgets/lesson_video_player.dart';
 import 'package:video_player/video_player.dart';
 import '../models/video_lesson.dart';
 import '../services/content_service.dart';
@@ -16,6 +18,10 @@ class VideoLessonScreen extends StatefulWidget {
 class _VideoLessonScreenState extends State<VideoLessonScreen>
     with WidgetsBindingObserver {
   VideoPlayerController? _controller;
+  bool _fullscreen = false;
+  bool _showFullscreenControls = false;
+  bool _zoom = true;
+  bool _changingFullscreen = false;
   bool _failed = false;
   bool _loading = true;
   String tr(String mr, String en) => widget.lang == 'mr' ? mr : en;
@@ -66,30 +72,39 @@ class _VideoLessonScreenState extends State<VideoLessonScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (_fullscreen) {
+      SystemChrome.setPreferredOrientations([]);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
     _controller?.removeListener(_refresh);
     _controller?.dispose();
     super.dispose();
   }
 
-  String stamp(Duration time) =>
-      '${time.inMinutes}:${(time.inSeconds % 60).toString().padLeft(2, '0')}';
-
-  Future<void> _toggle() async {
-    final c = _controller!;
-    if (c.value.isPlaying) {
-      await c.pause();
-      return;
+  Future<void> _setFullscreen(bool fullscreen) async {
+    if (_changingFullscreen) return;
+    _changingFullscreen = true;
+    setState(() => _fullscreen = fullscreen);
+    try {
+      await SystemChrome.setPreferredOrientations(fullscreen
+          ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
+          : []);
+      if (!mounted) return;
+      await SystemChrome.setEnabledSystemUIMode(
+          fullscreen ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+    } finally {
+      _changingFullscreen = false;
     }
-    if (c.value.position >= c.value.duration) await c.seekTo(Duration.zero);
-    if (mounted) await c.play();
   }
 
-  Future<void> _seek(int seconds) async {
-    final c = _controller!;
-    final target = (c.value.position.inMilliseconds + seconds * 1000)
-        .clamp(0, c.value.duration.inMilliseconds);
-    await c.seekTo(Duration(milliseconds: target));
-  }
+  Widget _controls(VideoPlayerController c) => LessonVideoControls(
+        controller: c,
+        lang: widget.lang,
+        fullscreen: _fullscreen,
+        zoom: _zoom,
+        onFullscreen: () => _setFullscreen(!_fullscreen),
+        onZoom: () => setState(() => _zoom = !_zoom),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -99,6 +114,65 @@ class _VideoLessonScreenState extends State<VideoLessonScreen>
         ? null
         : ContentService.instance.byId(lesson.articleId!, widget.lang);
     final error = _failed || (c?.value.hasError ?? false);
+    if (_fullscreen && c != null) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop) _setFullscreen(false);
+        },
+        child: Theme(
+            data: ThemeData.dark(useMaterial3: true),
+            child: Scaffold(
+              backgroundColor: Colors.black,
+              body: SafeArea(
+                  child: Stack(fit: StackFit.expand, children: [
+                Semantics(
+                  button: true,
+                  label:
+                      tr('नियंत्रणे दाखवा किंवा लपवा', 'Show or hide controls'),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() =>
+                        _showFullscreenControls = !_showFullscreenControls),
+                    child: Center(
+                        child: LessonVideoPicture(controller: c, zoom: _zoom)),
+                  ),
+                ),
+                Positioned(
+                    top: 8,
+                    left: 16,
+                    child: IgnorePointer(
+                        child: Text(
+                      tr('नियंत्रणांसाठी स्क्रीनला स्पर्श करा',
+                          'Tap the screen for controls'),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          backgroundColor: Colors.black54,
+                          fontSize: 14),
+                    ))),
+                Positioned(
+                    top: 0,
+                    right: 0,
+                    child: IconButton.filled(
+                      tooltip: tr('लहान स्क्रीन', 'Exit fullscreen'),
+                      onPressed: () => _setFullscreen(false),
+                      icon: const Icon(Icons.fullscreen_exit),
+                    )),
+                if (_showFullscreenControls)
+                  Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: ColoredBox(
+                        color: Colors.black87,
+                        child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: _controls(c)),
+                      )),
+              ])),
+            )),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(lesson.title(widget.lang))),
       body: SafeArea(
@@ -122,41 +196,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen>
               aspectRatio: 16 / 9,
               child: Center(child: CircularProgressIndicator()))
         else ...[
-          Container(
-              color: Colors.black,
-              height: MediaQuery.sizeOf(context).height * .45,
-              child: Center(
-                  child: AspectRatio(
-                      aspectRatio: c.value.aspectRatio,
-                      child: VideoPlayer(c)))),
-          if (c.value.isBuffering) const LinearProgressIndicator(),
-          const SizedBox(height: 8),
-          Semantics(
-              label: tr('व्हिडिओमध्ये पुढे किंवा मागे जा', 'Seek video'),
-              child: VideoProgressIndicator(c,
-                  allowScrubbing: true,
-                  padding: const EdgeInsets.symmetric(vertical: 16))),
-          Text('${stamp(c.value.position)} / ${stamp(c.value.duration)}',
-              textAlign: TextAlign.center),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            IconButton(
-                tooltip: tr('१० सेकंद मागे', 'Back 10 seconds'),
-                onPressed: () => _seek(-10),
-                icon: const Icon(Icons.replay_10),
-                iconSize: 32),
-            IconButton.filled(
-                tooltip: c.value.isPlaying
-                    ? tr('थांबवा', 'Pause')
-                    : tr('प्ले करा', 'Play'),
-                onPressed: _toggle,
-                icon: Icon(c.value.isPlaying ? Icons.pause : Icons.play_arrow),
-                iconSize: 38),
-            IconButton(
-                tooltip: tr('१० सेकंद पुढे', 'Forward 10 seconds'),
-                onPressed: () => _seek(10),
-                icon: const Icon(Icons.forward_10),
-                iconSize: 32),
-          ]),
+          LessonVideoPicture(controller: c, zoom: _zoom),
+          _controls(c),
         ],
         const SizedBox(height: 24),
         Text(lesson.title(widget.lang),
